@@ -1,0 +1,143 @@
+.abort <- function(...) stop(paste0(...), call. = FALSE)
+.text <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+.named <- function(x, nm) { names(x) <- nm; x }
+
+.registry <- function() {
+  p <- scworkbench::wb_operation_packs()
+  p[, c("namespace", "package", "version", "pack_sha256", "manifest_sha256"), drop = FALSE]
+}
+
+.activate <- function(packs) {
+  if (!is.character(packs) || anyNA(packs) || any(!nzchar(packs)))
+    .abort("Supply installed pack package names.")
+  for (p in setdiff(packs, .registry()$package)) scworkbench::wb_operation_pack_load(p)
+}
+
+.check_catalog <- function(ctx) {
+  .open(ctx)
+  if (!identical(ctx$registry, .registry()))
+    .abort("Activated packs changed. Review them and call wb$refresh() before execution.")
+}
+
+.schema <- function(x) {
+  pars <- .named(x$params, vapply(x$params, function(p) p$name, character(1)))
+  if (anyDuplicated(names(pars))) .abort("Repeated parameter in ", x$op_name)
+  keys <- unique(c(names(x$inputs), names(pars), names(x$controls)))
+  if (anyNA(keys) || any(!nzchar(keys)) || any(keys %in% c("...", ".dispatch", ".keys", ".args")))
+    .abort("Unsupported argument name in ", x$op_name)
+  for (key in keys) {
+    entries <- Filter(Negate(is.null), list(x$inputs[[key]], pars[[key]], x$controls[[key]]))
+    types <- unique(unlist(lapply(entries, function(p) {
+      if (!is.null(p$value_type)) p$value_type else if (!is.null(p$kind)) p$kind else p$type
+    })))
+    if (length(types) > 1L) .abort("Conflicting types for ", key, " in ", x$op_name)
+  }
+  keys
+}
+
+# Ordinary formals allow completion. Inspect the original call before forcing any
+# argument so that R's partial matching never chooses a scientific parameter.
+.generator <- function(.keys, .dispatch) {
+  force(.keys); force(.dispatch)
+  f <- function() {
+    .args <- names(as.list(sys.call())[-1L])
+    if (length(sys.call()) > 1L &&
+        (is.null(.args) || any(!nzchar(.args)) || any(!.args %in% .keys) || anyDuplicated(.args)))
+      stop("Use exact, named operation arguments. See wb$help().", call. = FALSE)
+    .dispatch(if (length(.args)) mget(.args, envir = environment(), inherits = FALSE) else list())
+  }
+  formals(f) <- as.pairlist(.named(rep(list(quote(expr = )), length(.keys)), .keys))
+  f
+}
+
+.bind <- function(ctx, spec, generation) {
+  force(spec); force(generation)
+  .generator(.schema(spec), function(inputs) {
+    .check_catalog(ctx)
+    if (!identical(ctx$generation, generation))
+      .abort("Obsolete operation handle. Select the function again from wb$ops.")
+    .execute(ctx, spec, inputs)
+  })
+}
+
+.refresh <- function(ctx, client, packs) {
+  .open(ctx)
+  .activate(packs)
+  ids <- scworkbench::wb_list_ops()
+  specs <- .named(lapply(ids, scworkbench::wb_op_interface), ids)
+  generation <- new.env(parent = emptyenv())
+  ops <- new.env(parent = emptyenv())
+  for (id in ids) {
+    parts <- strsplit(id, "::", fixed = TRUE)[[1L]]
+    ns <- if (length(parts) == 2L) parts[1L] else "core"
+    name <- parts[length(parts)]
+    if (is.null(ops[[ns]])) ops[[ns]] <- new.env(parent = emptyenv())
+    if (!is.null(ops[[ns]][[name]])) .abort("Operation collision for ", id)
+    ops[[ns]][[name]] <- .bind(ctx, specs[[id]], generation)
+  }
+  for (ns in ls(ops, all.names = TRUE)) lockEnvironment(ops[[ns]], bindings = TRUE)
+  lockEnvironment(ops, bindings = TRUE)
+  ctx$examples <- .example_index(.registry(), specs)
+  ctx$specs <- specs
+  ctx$registry <- .registry()
+  ctx$generation <- generation
+  client$ops <- ops
+  invisible(ids)
+}
+
+.find_op <- function(ctx, id) {
+  .check_catalog(ctx)
+  if (!.text(id)) .abort("Specify an operation name.")
+  ids <- names(ctx$specs)
+  hits <- if (id %in% ids) id else ids[sub("^.*::", "", ids) == id]
+  if (length(hits) != 1L)
+    .abort("Supply a unique operation name. Use wb$search(). ", paste(hits, collapse = ", "))
+  ctx$specs[[hits]]
+}
+
+.search <- function(ctx, query) {
+  .check_catalog(ctx)
+  if (!is.character(query) || length(query) != 1L || is.na(query)) .abort("Supply one search string.")
+  ids <- names(ctx$specs)
+  title <- vapply(ctx$specs, function(x) paste(x$title, collapse = " "), character(1))
+  scores <- vapply(ctx$specs, .score, numeric(1), query = query)
+  hits <- order(-scores, ids)
+  hits <- hits[scores[hits] > 0]
+  data.frame(operation = ids[hits], title = unname(title[hits]), row.names = NULL)
+}
+
+.help_op <- function(spec, examples = list()) {
+  example <- examples[[spec$op_name]]
+  cat(spec$op_name, "\n", spec$description, "\n", sep = "")
+  pars <- .named(spec$params, vapply(spec$params, function(p) p$name, character(1)))
+  for (key in .schema(spec)) {
+    p <- pars[[key]]
+    if (is.null(p)) p <- spec$inputs[[key]]
+    if (is.null(p)) p <- spec$controls[[key]]
+    type <- c(p$value_type, p$kind, p$type)[1L]
+    flag <- if (isTRUE(p$required)) "required" else if ("default" %in% names(p))
+      paste("default", paste(deparse(p$default), collapse = " ")) else "optional"
+    choices <- if (length(p$choices)) paste0(" [", paste(p$choices, collapse = ", "), "]") else ""
+    bounds <- c(if (length(p$min)) paste(">=", p$min),
+                if (length(p$max)) paste("<=", p$max))
+    if (length(bounds)) flag <- paste(c(flag, bounds), collapse = ", ")
+    help <- p$help
+    if (key == "cell_set" && !.text(help)) {
+      help <- "Select the analysis population with all, core or a named set such as set:query."
+      choices <- ""
+    }
+    cat("  ", key, " (", type, ", ", flag, ") ", help, choices, "\n", sep = "")
+  }
+  cat("Outputs\n")
+  for (nm in names(spec$produces)) {
+    out <- spec$produces[[nm]]
+    detail <- if (.text(out$description)) paste0(" ", out$description) else ""
+    cat("  $", nm, " (", out$primitive_kind, ", ", out$durability_role, ")", detail, "\n", sep = "")
+  }
+  if (!is.null(example)) {
+    if (length(example$arguments))
+      cat("Choices in the example   ", paste(example$arguments, collapse = ", "), "\n", sep = "")
+    cat("Example file   ", example$path, "\n", sep = "")
+  }
+  invisible(spec)
+}

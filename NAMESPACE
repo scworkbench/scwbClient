@@ -1,0 +1,6 @@
+export(scwb_open)
+S3method(print,scwb_client)
+S3method(print,scwb_ref)
+S3method(print,scwb_outputs)
+S3method("$",scwb_outputs)
+S3method("[[",scwb_outputs)

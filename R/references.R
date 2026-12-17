@@ -1,0 +1,157 @@
+# Keys are scoped to one open bundle. The owner token contains no bundle handle.
+.key <- function(scope, run, output) paste(scope, run, output, sep = "/")
+
+.ref <- function(ctx, scope, run, output, kind, state, storage = "run", id = NA_character_) {
+  x <- list2env(list(owner = ctx$owner, scope = scope, run = run, output = output,
+                     kind = kind, state = state, storage = storage, id = id,
+                     key = .key(scope, run, output)), parent = emptyenv())
+  class(x) <- "scwb_ref"
+  lockEnvironment(x, bindings = TRUE)
+  x
+}
+
+print.scwb_ref <- function(x, ...) {
+  cat("<", x$kind, "> ", x$state, "  ", x$key, "\n", sep = "")
+  invisible(x)
+}
+
+.outputs <- function(x) structure(x, class = "scwb_outputs")
+
+`$.scwb_outputs` <- function(x, name) x[[name]]
+
+`[[.scwb_outputs` <- function(x, i, ...) {
+  if (!.text(i) || !i %in% names(x))
+    .abort("Select an exact output name from ", paste(names(x), collapse = ", "))
+  unclass(x)[[i]]
+}
+
+print.scwb_outputs <- function(x, ...) {
+  for (n in names(x)) {
+    cat("$", n, " ", sep = "")
+    print(x[[n]])
+  }
+  invisible(x)
+}
+
+.staged <- function(ctx, run) {
+  nm <- names(run$outputs)
+  .outputs(.named(lapply(nm, function(n)
+    .ref(ctx, ctx$s$session_id, run$run_id, n, run$outputs[[n]]$kind, "staged")), nm))
+}
+
+# A retained output can have several bindings. An artifact ID takes priority.
+# Direct materializations require an unambiguous binding of the right kind.
+.retained <- function(ctx, snapshot, run, details = NULL) {
+  if (is.null(details))
+    details <- scworkbench::wb_prov_run_details(ctx$b, run, snapshot_id = snapshot)
+  d <- details$outputs
+  links <- details$entity_bindings
+  .named(lapply(seq_len(nrow(d)), function(i) {
+    n <- d$output_name[i]
+    kind <- d$primitive_kind[i]
+    id <- d$artifact_id[i]
+    storage <- "artifact"
+    if (!.text(id)) {
+      storage <- switch(kind, space = "space", space_2d = "space", matrix = "matrix", "unknown")
+      ids <- unique(links$entity_id[which(links$direction == "output" &
+                  links$binding_name == n & links$entity_kind == storage)])
+      if (storage == "unknown" || !.text(ids))
+        return(.ref(ctx, snapshot, run, n, kind, "unresolved", "unknown"))
+      id <- ids
+    }
+    .ref(ctx, snapshot, run, n, kind, "retained", storage, id)
+  }), d$output_name)
+}
+
+.index <- function(ctx, staged) {
+  .open(ctx)
+  rows <- list()
+  add <- function(r, op) data.frame(key = r$key, operation = op, output = r$output,
+     kind = r$kind, state = r$state, storage = r$storage, id = r$id, stringsAsFactors = FALSE)
+  if (staged) {
+    for (run in ctx$s$runs) {
+      refs <- .staged(ctx, run)
+      rows <- c(rows, lapply(unclass(refs), add, op = run$op_name))
+    }
+  } else {
+    h <- scworkbench::wb_run_history(ctx$b)
+    for (i in seq_len(nrow(h))) {
+      refs <- .retained(ctx, h$snapshot_id[i], h$run_id[i])
+      rows <- c(rows, lapply(refs, add, op = h$op_name[i]))
+    }
+  }
+  if (!length(rows)) return(data.frame(key = character(), operation = character(),
+    output = character(), kind = character(), state = character(), storage = character(), id = character()))
+  ans <- do.call(rbind, unname(rows))
+  rownames(ans) <- NULL
+  ans
+}
+
+.get_ref <- function(ctx, key) {
+  .open(ctx)
+  if (!.text(key)) .abort("Supply a key from wb$results() or wb$staged().")
+  parts <- strsplit(key, "/", fixed = TRUE)[[1L]]
+  if (length(parts) != 3L || any(!nzchar(parts))) .abort("Invalid result key.")
+  if (identical(parts[1], ctx$s$session_id)) {
+    run <- ctx$s$runs[[parts[2]]]
+    if (is.null(run)) .abort("Unknown staged run.")
+    return(.staged(ctx, run)[[parts[3]]])
+  }
+  out <- .retained(ctx, parts[1], parts[2])[[parts[3]]]
+  if (is.null(out)) .abort("Unknown retained output.")
+  out
+}
+
+.resolve <- function(ctx, x) {
+  .open(ctx)
+  if (!inherits(x, "scwb_ref") || !identical(x$owner, ctx$owner))
+    .abort("Expected a reference from this client. Reopen retained results with wb$get(key).")
+  if (x$state == "staged") {
+    if (identical(x$scope, ctx$s$session_id) && !is.null(ctx$s$runs[[x$run]])) return(x)
+    x <- ctx$saved[[x$key]]
+    if (is.null(x)) .abort("This staged reference was not retained in the current context.")
+  }
+  if (x$state != "retained") .abort("No unambiguous binding for ", x$key, ". Inspect its history.")
+  life <- scworkbench::wb_entity_lifecycle(ctx$b, entity_kind = x$storage, entity_id = x$id)
+  if (nrow(life) && !all(life$lifecycle_state == "current"))
+    .abort("Result is no longer current: ", x$key)
+  present <- switch(x$storage,
+    space = nrow(scworkbench::wb_space_info(ctx$b, x$id)) == 1L,
+    matrix = nrow(scworkbench::wb_matrix_info(ctx$b, x$id)) == 1L,
+    artifact = x$id %in% scworkbench::wb_art_list(ctx$b)$artifact_id, FALSE)
+  if (!present) .abort("Saved result is unavailable: ", x$key)
+  x
+}
+
+.native <- function(x) switch(x$storage,
+  run = scworkbench::wb_ref_run(x$run, x$output),
+  artifact = scworkbench::wb_ref_artifact(x$id, x$output),
+  matrix = x$id, space = x$id, .abort("Unsupported reference."))
+
+.input <- function(ctx, x) {
+  if (inherits(x, "scwb_outputs")) .abort("Select a single named output, for example fit$space.")
+  if (inherits(x, "scwb_ref")) return(.native(.resolve(ctx, x)))
+  if (is.list(x) && !is.object(x)) return(lapply(x, function(y) .input(ctx, y)))
+  x
+}
+
+.load <- function(ctx, ref) {
+  x <- .resolve(ctx, ref)
+  switch(x$storage,
+    space = scworkbench::wb_space(ctx$b, x$id),
+    matrix = scworkbench::wb_matrix(ctx$b, x$id),
+    scworkbench::wb_client_load(ctx$b, .native(x), session = ctx$s))
+}
+
+.history <- function(ctx, ref) {
+  .open(ctx)
+  if (is.null(ref)) return(scworkbench::wb_run_history(ctx$b))
+  if (!inherits(ref, "scwb_ref") || !identical(ref$owner, ctx$owner))
+    .abort("Choose a reference from this client.")
+  if (ref$state == "staged") {
+    if (identical(ref$scope, ctx$s$session_id))
+      return(scworkbench::wb_session_dag_run_details(ctx$s, ref$run, ctx$b))
+    ref <- .resolve(ctx, ref)
+  }
+  scworkbench::wb_prov_run_details(ctx$b, ref$run, snapshot_id = ref$scope)
+}

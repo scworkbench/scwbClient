@@ -1,0 +1,88 @@
+\name{scwb_open}
+\alias{scwb_open}
+\alias{scwbClient}
+\alias{scwbClient-package}
+\title{Open an existing scworkbench analysis}
+\usage{
+scwb_open(path, packs = character(), workspace_root = NULL,
+          read_only = FALSE, resume = NULL)
+}
+\arguments{
+  \item{path}{Directory of an existing scworkbench bundle.}
+  \item{packs}{Installed operation pack package names to activate. Packs
+    already activated in this R process remain available.}
+  \item{workspace_root}{Directory for durable sessions, outside the bundle.
+    Defaults to the bundle path with \code{.sessions} appended.}
+  \item{read_only}{Logical. Prevent execution, promotion and resumption.}
+  \item{resume}{Optional path of a durable active workspace for this bundle.
+    Core validates the source and checkpoint.}
+}
+\value{
+A stateful client environment. Treat it and its references as local to
+this open client. Save result keys for use with a newly opened bundle.
+}
+\description{
+Expose registered operations as named R functions. Keep the current
+durable session handle and return named references to operation outputs.
+}
+\details{
+Call \code{wb$close()} when done. Opening a bundle does not resume a
+workspace unless requested. The first calculation starts a durable
+session, or continues the one explicitly resumed. Operations accept
+exact named arguments. Defaults are evaluated by scworkbench.
+}
+\section{Discovery and execution}{
+\describe{
+  \item{\code{wb$summary()}}{Bundle, pack and current workspace information.}
+  \item{\code{wb$search(query = "")}}{Search operation names, titles and descriptions.}
+  \item{\code{wb$inputs(operation)}}{Return possible inputs by declared kind.
+    Use a key with \code{wb$get()} or an imported matrix or space ID directly.
+    Type matching alone does not guarantee scientific or lifecycle compatibility.}
+  \item{\code{wb$help(operation)}}{Print a signature and return the core interface invisibly.}
+  \item{\code{wb$refresh(packs = character())}}{Activate additional packs and
+    rebuild the operation functions. Reacquire previously captured functions.}
+  \item{\code{wb$ops$namespace$operation(...)}}{Run an operation. Unqualified
+    operations appear under \code{core}. Pass individual output references
+    to subsequent calls. Outputs use exact names.}
+}
+}
+\section{Sessions and results}{
+\describe{
+  \item{\code{wb$sessions()}}{List workspaces in the chosen root.}
+  \item{\code{wb$resume(workspace = NULL)}}{Resume an explicit workspace or
+    reload the current checkpoint. After a failed execution, inspect the
+    original condition and session state before continuing.}
+  \item{\code{wb$staged()}}{List outputs in the active session.}
+  \item{\code{wb$keep(..., .prefix = NULL, .description = NULL)}}{
+    Retain selected staged references and their required dependencies.
+    Argument names label the returned references locally. Core controls
+    publication names and companion outputs. Successful promotion ends the
+    active session. Next execution starts a new session.}
+  \item{\code{wb$receipt()}}{Publication table from the latest completed keep call.}
+  \item{\code{wb$results()}}{List recorded outputs by snapshot, run and
+    output. Unresolved rows are available for history inspection only.}
+  \item{\code{wb$get(key)}}{Resolve one exact staged or retained key.}
+  \item{\code{wb$load(ref)}}{Load a staged primitive, retained artifact
+    primitive, retained matrix handle or retained space. A retained 2D
+    space is a data frame with cell identifiers and coordinates. Higher
+    dimensional spaces are matrices. Multi-fragment matrices may require
+    the core fragment-aware getters.}
+  \item{\code{wb$history(ref = NULL)}}{Run history or provenance of one reference.}
+  \item{\code{wb$close()}}{Close this client. Does not publish or discard work.}
+}
+}
+\seealso{\code{\link{discovery}}, \code{\link{visualization}}}
+\examples{
+\dontrun{
+wb <- scwb_open("analysis.bundle", packs = "scwbRepresentation")
+wb$search("pca")
+wb$help("pca_fit")
+fit <- wb$ops$scwbrepresentation$pca_fit(matrix = "rna", n_components = 5L)
+saved <- wb$keep(pca = fit$space)
+key <- saved$pca$key
+wb$close()
+reader <- scwb_open("analysis.bundle", read_only = TRUE)
+reader$history(reader$get(key))
+reader$close()
+}
+}

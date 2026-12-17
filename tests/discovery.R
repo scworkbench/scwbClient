@@ -1,0 +1,29 @@
+library(scwbClient)
+path <- tempfile()
+b <- scworkbench::wb_init_bundle(path)
+ids <- paste0("c",1:20)
+invisible(scworkbench::wb_define_cells(b,ids,metadata=data.frame(
+  cell_id=ids,group=rep(c("a","b"),each=10L))))
+z <- cbind(one=1:20,two=21:40)
+rownames(z) <- ids
+invisible(scworkbench::wb_add_space(b,"test",z))
+m <- matrix(as.double(1:20),1,dimnames=list("signal",ids))
+if (requireNamespace("BPCells",quietly=TRUE)) invisible(scworkbench::wb_attach_matrix(b,"counts",m[,1:10,drop=FALSE],
+  feature_type="gene",cell_ids=ids[1:10]))
+scworkbench::wb_close_bundle(b)
+wb <- scwb_open(path,read_only=TRUE)
+stopifnot(nrow(wb$suggest(limit=Inf))==nrow(wb$search()),
+          nrow(wb$suggest(query="no-such-method"))==0L,
+          nrow(wb$suggest(limit=1))==1L,
+          inherits(try(wb$suggest(limit=0),silent=TRUE),"try-error"))
+if (requireNamespace("ggplot2",quietly=TRUE) && requireNamespace("BPCells",quietly=TRUE)) {
+  p <- wb$plot("test",matrix="counts",features="signal",dims=2:1)
+  stopifnot(sum(is.na(p$data$value))==10L,all(p$data$x==p$data$y+20))
+  dp <- wb$dotplot("counts","signal","group")
+  stopifnot(identical(as.numeric(dp$data$measured),c(10,0)),
+            dp$data$mean[1]==5.5,is.na(dp$data$mean[2]),is.na(dp$data$percent[2]))
+  invisible(ggplot2::ggplot_build(dp))
+  stopifnot(inherits(try(wb$plot("test",dims=c(1,1)),silent=TRUE),"try-error"))
+}
+wb$close()
+stopifnot(!dir.exists(paste0(path,".sessions")))

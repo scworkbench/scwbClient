@@ -1,0 +1,150 @@
+# Use a single inventory per request. Never read payloads to propose a call.
+.inventory <- function(ctx) {
+  staged <- .index(ctx, TRUE)
+  saved <- .index(ctx, FALSE)
+  saved <- saved[saved$state == "retained", , drop = FALSE]
+  live <- list(space = scworkbench::wb_spaces(ctx$b)$space_id,
+               matrix = scworkbench::wb_matrices(ctx$b)$matrix_id,
+               artifact = scworkbench::wb_art_list(ctx$b)$artifact_id)
+  life <- scworkbench::wb_entity_lifecycle(ctx$b)
+  for (kind in names(live)) {
+    old <- life$entity_id[life$entity_kind == kind & life$lifecycle_state != "current"]
+    live[[kind]] <- setdiff(live[[kind]], old)
+    saved <- saved[saved$storage != kind | saved$id %in% live[[kind]], , drop = FALSE]
+  }
+  known <- rbind(staged, saved)
+  for (kind in c("matrix", "space")) {
+    extra <- setdiff(live[[kind]], saved$id[saved$storage == kind])
+    if (length(extra)) known <- rbind(known, data.frame(key = NA_character_, operation = NA_character_,
+      output = NA_character_, kind = kind, state = "bundle", storage = kind, id = extra))
+  }
+  rownames(known) <- NULL
+  known
+}
+
+.accepts <- function(kind, available) {
+  if (!.text(kind)) return(rep(FALSE, length(available)))
+  available == kind | (kind == "space" & available == "space_2d")
+}
+
+.inputs <- function(ctx, spec, known = .inventory(ctx)) {
+  out <- list()
+  for (n in names(spec$inputs)) {
+    kind <- spec$inputs[[n]]$kind
+    if (.text(kind)) out[[n]] <- known[.accepts(kind, known$kind),
+      c("state", "operation", "key", "id"), drop = FALSE]
+  }
+  out
+}
+
+.required <- function(x) names(Filter(function(z) isTRUE(z$required), x))
+
+# Normalize common spellings, and match words in any order. Titles and exact
+# method names outrank incidental mentions in descriptions or parameter names.
+.words <- function(x) {
+  text <- tolower(paste(x, collapse = " "))
+  text <- gsub("neighbour", "neighbor", text, fixed = TRUE)
+  text <- gsub("normalis", "normaliz", text, fixed = TRUE)
+  unique(strsplit(text, "[^[:alnum:]]+")[[1L]])
+}
+
+.score <- function(x, query) {
+  if (!nzchar(trimws(query))) return(1)
+  terms <- .words(query)
+  terms <- terms[nzchar(terms) & !terms %in% c("a","an","the","for","of","to","by","with","and")]
+  if (!length(terms)) return(0)
+  # A few domain phrases in which the generic noun obscures the search term.
+  if (length(terms) > 1L && any(terms %in% c("cluster","clustering","neighborhood","neighbors","neighbor")))
+    terms <- setdiff(terms, c("cell", "cells"))
+  if ("marker" %in% terms || "markers" %in% terms)
+    terms <- setdiff(terms, c("gene", "genes"))
+  if (all(c("chromatin","accessibility") %in% terms)) {
+    terms <- setdiff(terms, "chromatin")
+  }
+  op <- sub("^.*::", "", x$op_name)
+  high <- .words(c(op, x$title, x$intent))
+  low <- .words(c(x$op_name, x$description, names(x$inputs), names(x$produces),
+                  vapply(x$params, function(p) p$name, character(1))))
+  hits <- vapply(terms, function(w) {
+    if (w == "accessibility" && any(startsWith(c(high,low), "peak"))) return(2)
+    if (w %in% .words(op)) return(10)
+    if (any(startsWith(.words(op), w))) return(8)
+    if (w %in% high) return(6)
+    if (any(startsWith(high, w))) return(4)
+    if (any(startsWith(low, w))) return(2)
+    if (any(grepl(w, c(high,low), fixed = TRUE))) return(1)
+    0
+  }, numeric(1))
+  if (!all(hits > 0)) return(0)
+  sum(hits) + 10 * (tolower(query) %in% c(op, x$op_name))
+}
+
+.suggest <- function(ctx, from, query, limit) {
+  .check_catalog(ctx)
+  if (!is.character(query) || length(query) != 1L || is.na(query))
+    .abort("Supply one search string.")
+  if (!is.numeric(limit) || length(limit) != 1L || is.na(limit) ||
+      limit < 1 || limit != floor(limit)) .abort("Use a positive integer limit or Inf.")
+  if (!is.null(from)) from <- .resolve(ctx, from)
+  known <- .inventory(ctx)
+  rows <- lapply(ctx$specs, function(spec) {
+    score <- .score(spec, query)
+    if (!score) return(NULL)
+    inputs <- spec$inputs
+    required <- .required(inputs)
+    match <- if (is.null(from)) character() else names(Filter(function(p)
+      .accepts(p$kind, from$kind), inputs))
+    if (!is.null(from) && !length(match)) return(NULL)
+    available <- names(Filter(function(p) any(.accepts(p$kind, known$kind)), inputs))
+    missing <- setdiff(required, available)
+    params <- vapply(Filter(function(p) isTRUE(p$required), spec$params),
+                     function(p) p$name, character(1))
+    data.frame(operation = spec$op_name, accepts = paste(match, collapse = ", "),
+               missing_inputs = paste(missing, collapse = ", "),
+               required_params = paste(params, collapse = ", "),
+               outputs = paste(names(spec$produces), collapse = ", "),
+               score = score, missing = length(missing), matched = length(intersect(required, match)),
+               available = length(intersect(required, available)), nparams = length(params))
+  })
+  rows <- Filter(Negate(is.null), rows)
+  if (!length(rows)) return(data.frame(operation = character(), accepts = character(),
+    missing_inputs = character(), required_params = character(), outputs = character()))
+  x <- do.call(rbind, unname(rows))
+  ord <- order(-x$score, x$missing, -x$matched, x$nparams, x$available, x$operation)
+  ans <- x[ord[seq_len(min(limit, nrow(x)))], 1:5, drop = FALSE]
+  rownames(ans) <- NULL
+  ans
+}
+
+.guide <- function(ctx, operation, from) {
+  spec <- .find_op(ctx, operation)
+  hits <- .inputs(ctx, spec)
+  if (!is.null(from)) {
+    from <- .resolve(ctx, from)
+    slots <- names(Filter(function(p) .accepts(p$kind, from$kind), spec$inputs))
+    if (!length(slots)) .abort("This result does not match an input kind of ", spec$op_name)
+    if (length(slots) > 1L) .abort("Multiple matching inputs. Choose explicitly from ", paste(slots, collapse = ", "))
+  } else slots <- character()
+  example <- ctx$examples[[spec$op_name]]
+  required <- unique(c(.required(spec$inputs), slots, example$arguments,
+    vapply(Filter(function(p) isTRUE(p$required), spec$params), function(p) p$name, character(1))))
+  parts <- strsplit(spec$op_name, "::", fixed = TRUE)[[1]]
+  if (length(parts) == 1L) parts <- c("core", parts)
+  target <- call("$", call("$", quote(wb$ops), as.name(parts[1])), as.name(parts[2]))
+  args <- .named(lapply(required, function(n) {
+    if (n %in% slots) return(as.call(list(quote(wb$get), from$key)))
+    as.name(paste0("choose_", n))
+  }), required)
+  template <- as.call(c(list(target), args))
+  cat("Call template (replace choose_* with your choices)\n",
+      paste(deparse(template, width.cutoff = 90L), collapse = "\n"), "\n", sep = "")
+  if (length(hits)) {
+    counts <- vapply(hits, nrow, integer(1))
+    cat("Candidate counts by kind   ", paste(names(counts), counts, collapse = "   "), "\n", sep = "")
+  }
+  if (length(slots) && from$kind %in% c("space", "space_2d"))
+    cat("Inspect this embedding with wb$plot(wb$get(", deparse(from$key), "))\n", sep = "")
+  cat("Core validates actual compatibility at execution.\n")
+  .help_op(spec, ctx$examples)
+  invisible(list(call = template, inputs = hits, interface = spec, example = example))
+}

@@ -1,0 +1,14 @@
+Package: scwbClient
+Type: Package
+Title: An Operation-Oriented R Client for scworkbench
+Version: 0.2.1
+Authors@R: person("Hendrik", "de Weerd", role = c("aut", "cre"), email = "dirkdeweerd.work@gmail.com")
+Description: Builds callable scientific functions from activated operation packs.
+    Supports durable sessions, typed references, selective retention,
+    operation discovery, visualization and read-only inspection using the
+    public 'scworkbench' API.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: scworkbench (>= 0.1.14), stats, utils
+Suggests: BPCells, ggplot2 (>= 3.4.0)

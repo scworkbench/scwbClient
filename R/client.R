@@ -1,0 +1,182 @@
+.open <- function(ctx) {
+  if (ctx$closed) .abort("This client is closed.")
+  if (ctx$pid != Sys.getpid()) .abort("Open a new client in this process.")
+}
+
+.writable <- function(ctx) {
+  .open(ctx)
+  if (ctx$read_only) .abort("This client is read-only.")
+  if (ctx$paused) .abort("Execution paused. Inspect the checkpoint and use wb$resume() or reopen.")
+}
+
+.release_view <- function(s) {
+  if (!is.null(s$staging_bundle))
+    scworkbench::wb_close_bundle(scworkbench::wb_session_view(s))
+}
+
+.close <- function(ctx) {
+  if (ctx$closed) return(invisible(FALSE))
+  .open(ctx)
+  ctx$closed <- TRUE
+  on.exit(scworkbench::wb_close_bundle(ctx$b))
+  .release_view(ctx$s)
+  invisible(TRUE)
+}
+
+.resume <- function(ctx, workspace) {
+  .check_catalog(ctx)
+  if (ctx$read_only) .abort("Cannot resume in read-only mode.")
+  if (is.null(workspace)) workspace <- ctx$s$durable$workspace
+  if (!.text(workspace)) .abort("Choose a workspace path from wb$sessions().")
+  workspace <- normalizePath(workspace, mustWork = TRUE)
+  if (!is.null(ctx$s) && !identical(workspace, ctx$s$durable$workspace))
+    .abort("To switch active workspaces, open a separate client.")
+  s <- scworkbench::wb_session_resume(ctx$b, workspace)
+  old <- ctx$s
+  ctx$s <- s
+  ctx$paused <- FALSE
+  .release_view(old)
+  invisible(s$session_id)
+}
+
+# Never retry an execution or a publication when its completion is uncertain.
+.mutate <- function(ctx, label, action) {
+  ctx$paused <- TRUE
+  value <- tryCatch(force(action), error = function(e) {
+    stop(errorCondition(paste0(label, " failed. ", conditionMessage(e),
+      "\nInspect wb$history() and wb$sessions() before resuming. Workspace ",
+      ctx$s$durable$workspace), class = "scwb_client_error", parent = e))
+  })
+  ctx$paused <- FALSE
+  value
+}
+
+.execute <- function(ctx, spec, inputs) {
+  .writable(ctx)
+  values <- lapply(inputs, function(x) .input(ctx, x))
+  if (is.null(ctx$s)) {
+    if (!identical(.workspace_path(ctx$root), ctx$root))
+      .abort("Workspace root changed. Reopen with a stable location.")
+    ctx$s <- scworkbench::wb_session_create(ctx$b, workspace_root = ctx$root)
+  }
+  result <- .mutate(ctx, spec$op_name,
+    scworkbench::wb_client_run(ctx$s, ctx$b, spec$op_name, inputs = values))
+  ctx$s <- result$session
+  .staged(ctx, result$run)
+}
+
+.keep <- function(ctx, refs, prefix, description) {
+  .writable(ctx)
+  .check_catalog(ctx)
+  if (!length(refs) || is.null(ctx$s)) .abort("Choose at least one staged output.")
+  refs <- lapply(refs, function(x) .resolve(ctx, x))
+  if (!all(vapply(refs, function(r) r$state == "staged", logical(1))))
+    .abort("Only staged outputs can be retained.")
+  keys <- vapply(refs, function(r) r$key, character(1))
+  if (anyDuplicated(keys)) .abort("Repeated output selection.")
+  rec <- .mutate(ctx, "Retention", scworkbench::wb_client_promote(
+    ctx$b, ctx$s, outputs = unname(lapply(refs, .native)),
+    name_prefix = prefix, description = description))
+  ctx$receipt <- rec$promoted
+  ctx$s <- NULL
+  on.exit(.release_view(rec$session))
+  p <- rec$promoted
+  if (any(p$status == "error") || !identical(rec$session$durable$state, "promoted"))
+    .abort("Inspect wb$receipt() and wb$history() before any further publication.")
+  for (rid in unique(p$run_id[p$status == "ok"])) {
+    kept <- .retained(ctx, rec$provenance_snapshot_id, rid)
+    for (n in p$output[p$run_id == rid & p$status == "ok"]) {
+      old <- .key(rec$session$session_id, rid, n)
+      ctx$saved[[old]] <- kept[[n]]
+    }
+  }
+  selected <- lapply(keys, function(k) ctx$saved[[k]])
+  if (any(vapply(selected, function(x) is.null(x) || x$state != "retained", logical(1))))
+    .abort("Publication completed but references are unresolved. Inspect wb$receipt() and wb$history().")
+  nm <- names(refs)
+  if (is.null(nm)) nm <- rep("", length(refs))
+  bare <- !nzchar(nm)
+  nm[bare] <- vapply(refs[bare], function(x) x$output, character(1))
+  .outputs(.named(selected, make.unique(nm)))
+}
+
+.summary <- function(ctx) {
+  .open(ctx)
+  data <- scworkbench::wb_client_discover(ctx$b, include_op_interfaces = FALSE,
+                                          include_vectors = FALSE, include_feature_sets = FALSE)
+  list(path = ctx$path, read_only = ctx$read_only, paused = ctx$paused,
+       workspace = ctx$s$durable$workspace, matrices = data$matrices,
+       spaces = data$spaces, cell_sets = data$cell_sets, packs = ctx$registry,
+       operations = length(ctx$specs))
+}
+
+# Resolve symlinked ancestors even when the last directory does not exist yet.
+.workspace_path <- function(path) {
+  path <- path.expand(path)
+  if (!startsWith(path, "/")) path <- file.path(getwd(), path)
+  if (dir.exists(path)) return(normalizePath(path, mustWork = TRUE))
+  if (file.exists(path) || .text(Sys.readlink(path)))
+    .abort("Workspace root is not a directory.")
+  if (basename(path) %in% c(".", "..")) .abort("Resolve the parent of the workspace directory first.")
+  parent <- dirname(path)
+  if (identical(parent, path)) .abort("Cannot resolve workspace root.")
+  file.path(.workspace_path(parent), basename(path))
+}
+
+scwb_open <- function(path, packs = character(), workspace_root = NULL,
+                      read_only = FALSE, resume = NULL) {
+  if (!.text(path) || !dir.exists(path)) .abort("Supply the directory of an existing bundle.")
+  if (!is.logical(read_only) || length(read_only) != 1L || is.na(read_only))
+    .abort("read_only must be TRUE or FALSE.")
+  if (read_only && !is.null(resume)) .abort("Cannot resume in read-only mode.")
+  ctx <- new.env(parent = emptyenv())
+  ctx$path <- normalizePath(path, mustWork = TRUE)
+  if (is.null(workspace_root)) workspace_root <- paste0(ctx$path, ".sessions")
+  if (!.text(workspace_root)) .abort("Supply a workspace directory.")
+  ctx$root <- .workspace_path(workspace_root)
+  if (identical(ctx$path, ctx$root) || startsWith(ctx$root, paste0(ctx$path, "/")))
+    .abort("Choose a workspace root outside the bundle.")
+  ctx$pid <- Sys.getpid()
+  ctx$owner <- new.env(parent = emptyenv())
+  ctx$saved <- new.env(parent = emptyenv())
+  ctx$read_only <- read_only
+  ctx$closed <- ctx$paused <- FALSE
+  ctx$b <- scworkbench::wb_open_bundle(ctx$path, read_only = read_only)
+  ready <- FALSE
+  on.exit(if (!ready) .close(ctx))
+  wb <- new.env(parent = emptyenv())
+  class(wb) <- "scwb_client"
+  wb$refresh <- function(packs = character()) .refresh(ctx, wb, packs)
+  wb$search <- function(query = "") .search(ctx, query)
+  wb$help <- function(operation) .help_op(.find_op(ctx, operation), ctx$examples)
+  wb$inputs <- function(operation) .inputs(ctx, .find_op(ctx, operation))
+  wb$suggest <- function(from = NULL, query = "", limit = 10L) .suggest(ctx, from, query, limit)
+  wb$guide <- function(operation, from = NULL) .guide(ctx, operation, from)
+  wb$plot <- function(space, ...) .map_plot(ctx, space, ...)
+  wb$dotplot <- function(matrix, features, group_by, ...) .dot_plot(ctx, matrix, features, group_by, ...)
+  wb$summary <- function() .summary(ctx)
+  wb$sessions <- function() { .open(ctx); scworkbench::wb_session_list(ctx$root) }
+  wb$resume <- function(workspace = NULL) .resume(ctx, workspace)
+  wb$staged <- function() .index(ctx, TRUE)
+  wb$results <- function() .index(ctx, FALSE)
+  wb$get <- function(key) .get_ref(ctx, key)
+  wb$history <- function(ref = NULL) .history(ctx, ref)
+  wb$load <- function(ref) .load(ctx, ref)
+  wb$keep <- function(..., .prefix = NULL, .description = NULL)
+    .keep(ctx, list(...), .prefix, .description)
+  wb$receipt <- function() { .open(ctx); ctx$receipt }
+  wb$close <- function() .close(ctx)
+  wb$refresh(packs)
+  if (!is.null(resume)) wb$resume(resume)
+  ready <- TRUE
+  wb
+}
+
+print.scwb_client <- function(x, ...) {
+  s <- x$summary()
+  cat("scwbClient  ", s$path, if (s$read_only) " (read-only)" else "", "\n",
+      s$operations, " operations   ", nrow(s$matrices), " matrices   ", nrow(s$spaces), " spaces\n", sep = "")
+  if (!is.null(s$workspace)) cat("Workspace ", s$workspace, "\n", sep = "")
+  if (s$paused) cat("Execution paused. Inspect sessions before resuming.\n")
+  invisible(x)
+}
