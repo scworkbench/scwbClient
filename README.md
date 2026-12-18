@@ -34,7 +34,20 @@ wb$receipt()
 map_key <- saved$map$key
 ```
 
-Use exact argument and output names. Each operation returns references. Use `wb$load()` for explicit data access. Core evaluates omitted defaults and validates the operation. Input suggestions match declared types only. They cannot establish that a method is scientifically appropriate.
+Use exact argument and output names. Each operation returns references. Use `wb$data(ref)` to read a result in R. Core evaluates omitted defaults and validates the operation. Input suggestions match declared types only. They cannot establish that a method is scientifically appropriate.
+
+## Read a result
+
+Pass references directly to operations. Use these methods when you want to inspect or export a value, including before retention.
+
+```r
+wb$describe(saved$pca)
+wb$preview(saved$pca, n = 3L)
+coords <- wb$data(saved$pca)
+wb$export(saved$pca, "coordinates.tsv.gz")
+```
+
+For example, after a PeakVI fit, `wb$data(fit$fit_summary)` is a data frame ready for R. For a Leiden result, `wb$data(cl$clusters)` gives a vector named by cell ID. Spaces have cells in rows. A 2D space gives a table with cell_id, x and y. Other spaces give a matrix with cell IDs as row names. Registered single-fragment count matrices stay disk-backed. Models remain references. Use `?result_data` for preview limits and export options. Choose a new filename outside the bundle and session directories. Exporting does not retain a result in the bundle.
 
 ## Find a next step and inspect the map
 
@@ -88,12 +101,12 @@ print(maps)
 stopifnot(nrow(maps) == 1L)
 map <- wb$get(maps$key)
 wb$history(map)
-xy <- wb$load(map)
+xy <- wb$data(map)
 plot(xy$x, xy$y, asp = 1)
 wb$close()
 ```
 
-When several results match, choose by the full key and inspect their histories. Names passed to `keep()` label the returned R object only. For durable reuse keep the key from the returned reference, such as `saved$map$key`. References belong to one open client. A 2D space loads as a table containing cell_id, x and y. A higher-dimensional space loads as a matrix. A retained matrix loads as a handle for single-fragment data. Staged results and retained artifacts load as core primitives. Some complex outputs may lack reusable bindings. Inspect their history instead of guessing identifiers.
+When several results match, choose by the full key and inspect their histories. Names passed to `keep()` label the returned R object only. For durable reuse keep the key from the returned reference, such as `saved$map$key`. References belong to one open client. For lower-level access, `wb$load(ref)` returns core primitives for staged results and retained artifacts. Some complex outputs may lack reusable bindings. Inspect their history instead of guessing identifiers.
 
 ## Checkpoints and retention
 
