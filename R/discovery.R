@@ -88,6 +88,7 @@
   if (!is.null(from)) from <- .resolve(ctx, from)
   known <- .inventory(ctx)
   rows <- lapply(ctx$specs, function(spec) {
+    if (.deprecated_op(spec)) return(NULL)
     score <- .score(spec, query)
     if (!score) return(NULL)
     inputs <- spec$inputs
@@ -116,7 +117,7 @@
   ans
 }
 
-.guide <- function(ctx, operation, from) {
+.guide <- function(ctx, operation, from, display = TRUE) {
   spec <- .find_op(ctx, operation)
   hits <- .inputs(ctx, spec)
   if (!is.null(from)) {
@@ -136,6 +137,8 @@
     as.name(paste0("choose_", n))
   }), required)
   template <- as.call(c(list(target), args))
+  result <- list(call = template, inputs = hits, interface = spec, example = example)
+  if (!display) return(result)
   cat("Call template (replace choose_* with your choices)\n",
       paste(deparse(template, width.cutoff = 90L), collapse = "\n"), "\n", sep = "")
   if (length(hits)) {
@@ -146,5 +149,5 @@
     cat("Inspect this embedding with wb$plot(wb$get(", deparse(from$key), "))\n", sep = "")
   cat("Core validates actual compatibility at execution.\n")
   .help_op(spec, ctx$examples)
-  invisible(list(call = template, inputs = hits, interface = spec, example = example))
+  invisible(result)
 }

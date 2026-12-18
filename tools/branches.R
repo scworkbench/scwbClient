@@ -17,10 +17,15 @@ pca <- wb$ops$scwbrepresentation$pca_fit
 first <- pca(matrix="rna",n_components=5L,space_id_out="first",seed=4L)
 second <- pca(matrix="rna",n_components=4L,space_id_out="second",seed=4L)
 reject(first$spa,"exact output")
+stopifnot(identical(lapply(first, function(x) x$key), lapply(unclass(first), function(x) x$key)),
+          "scwbrepresentation::umap_fit" %in% wb$search(from = first$space, produces = "space_2d")$operation,
+          nrow(wb$overview()$staged) == nrow(wb$staged()))
 reject(wb$keep(first$space,first$space),"Repeated")
 reject(wb$ops$scwbrepresentation$knn_neighbors(space=first,query_cells="all"),"single named")
 stopifnot(!wb$summary()$paused)
 saved <- wb$keep(primary=first$space)
+stopifnot(identical(lapply(saved, function(x) x$key), list(primary = saved$primary$key)),
+          saved$primary$key %in% wb$overview()$retained$key)
 reject(wb$load(second$space),"not retained")
 stopifnot(identical(saved$primary$id,"first"), !second$space$run %in% wb$history()$run_id)
 wb$close()

@@ -95,26 +95,64 @@
   ctx$specs[[hits]]
 }
 
-.search <- function(ctx, query, filters = list()) {
+.deprecated_op <- function(spec) {
+  identical(spec[["method"]]$capabilities$lifecycle, "deprecated")
+}
+
+.search <- function(ctx, query, filters, produces, from, include_deprecated, explain) {
   .check_catalog(ctx)
   if (!is.character(query) || length(query) != 1L || is.na(query)) .abort("Supply one search string.")
-  ids <- names(ctx$specs)
-  title <- vapply(ctx$specs, function(x) paste(x$title, collapse = " "), character(1))
-  scores <- vapply(ctx$specs, .score, numeric(1), query = query)
-  hits <- order(-scores, ids)
-  hits <- hits[scores[hits] > 0]
-  if (length(filters)) {
-    if (is.null(names(filters)) || any(!nzchar(names(filters))) || anyDuplicated(names(filters)) ||
-        !all(vapply(filters, .text, logical(1))))
-      .abort("Supply unique named capabilities with one nonempty string each.")
-    hits <- hits[vapply(ctx$specs[hits], .capable, logical(1), filters = filters)]
-    if (!length(hits)) message("No matching operation declares all requested capabilities in the active catalog.")
+  if (!is.null(produces) && !.text(produces)) .abort("Supply one output primitive kind.")
+  for (flag in list(include_deprecated, explain))
+    if (!is.logical(flag) || length(flag) != 1L || is.na(flag))
+      .abort("include_deprecated and explain must each be TRUE or FALSE.")
+  if (length(filters) && (is.null(names(filters)) || any(!nzchar(names(filters))) ||
+      anyDuplicated(names(filters)) || !all(vapply(filters, .text, logical(1)))))
+    .abort("Supply unique named capabilities with one nonempty string each.")
+  if (!is.null(from)) from <- .resolve(ctx, from)
+  specs <- Filter(function(spec) {
+    (include_deprecated || !.deprecated_op(spec)) &&
+      (is.null(produces) || any(vapply(spec$produces, function(p)
+        identical(p$primitive_kind, produces), logical(1)))) &&
+      (is.null(from) || any(vapply(spec$inputs, function(p)
+        .accepts(p$kind, from$kind), logical(1))))
+  }, ctx$specs)
+  scores <- vapply(specs, .score, numeric(1), query = query)
+  hits <- if (length(scores)) order(-scores, names(specs)) else integer()
+  specs <- specs[hits[scores[hits] > 0]]
+  check <- function(spec, mode) {
+    caps <- spec[["method"]]$capabilities
+    keys <- names(filters)
+    if (mode == "missing") return(paste(setdiff(keys, names(caps)), collapse = ", "))
+    wrong <- Filter(function(key) !identical(caps[[key]], filters[[key]]),
+                    intersect(keys, names(caps)))
+    paste(vapply(wrong, function(key) paste0(key, "=", caps[[key]]), ""), collapse = ", ")
   }
-  data.frame(operation = ids[hits], title = unname(title[hits]), row.names = NULL)
+  missing <- vapply(specs, check, "", mode = "missing")
+  conflicts <- vapply(specs, check, "", mode = "conflicts")
+  exact <- !nzchar(missing) & !nzchar(conflicts)
+  out <- data.frame(operation = vapply(specs, function(x) x$op_name, ""),
+                    title = vapply(specs, function(x) paste(x$title, collapse = " "), ""),
+                    row.names = NULL)
+  if (include_deprecated) out$deprecated <- vapply(specs, .deprecated_op, logical(1))
+  if (explain) {
+    out$exact <- exact
+    out$undeclared <- missing
+    out$conflicts <- conflicts
+    out <- out[order(!exact, nzchar(conflicts)), , drop = FALSE]
+  } else {
+    out <- out[exact, , drop = FALSE]
+    if (length(filters) && !nrow(out))
+      message("No exact capability match. Try explain = TRUE to inspect conflicts and missing declarations.")
+  }
+  rownames(out) <- NULL
+  out
 }
 
 .help_op <- function(spec, examples = list()) {
   example <- examples[[spec$op_name]]
+  if (.deprecated_op(spec))
+    cat("Deprecated. Replacement ", spec$method$capabilities$replacement, "\n", sep = "")
   cat(spec$op_name, "\n", spec$description, "\n", sep = "")
   pars <- .named(spec$params, vapply(spec$params, function(p) p$name, character(1)))
   for (key in .schema(spec)) {
@@ -153,7 +191,7 @@
 
 # Use declarations from the activated pack only. A compatible input type does
 # not imply the same statistic, transformation or graph construction.
-.method <- function(spec, format) {
+.method <- function(spec, format, section = NULL) {
   m <- spec[["method"]]
   if (is.null(m)) {
     if (format == "list") return(NULL)
@@ -163,10 +201,20 @@
   defaults <- Filter(function(p) "default" %in% names(p), spec$params)
   m$defaults <- .named(lapply(defaults, function(p) p$default),
                        vapply(defaults, function(p) p$name, character(1)))
+  if (!is.null(section)) {
+    if (!.text(section) || !section %in% c(names(m), "validation"))
+      .abort("Select a method section from ", paste(unique(c(names(m), "validation")), collapse = ", "))
+    if (section == "validation") return(.validation(spec, format))
+    m <- m[section]
+  }
   if (format == "list") return(m)
   cat(spec$op_name, "\n", sep = "")
   for (field in names(m)) {
     value <- m[[field]]
+    if (field == "validation") {
+      .validation(spec, "text")
+      next
+    }
     if (!length(value)) next
     if (field %in% c("capabilities", "defaults")) {
       entries <- vapply(value, function(x) paste(deparse(x), collapse = " "), character(1))
@@ -177,7 +225,15 @@
   invisible(m)
 }
 
-.capable <- function(spec, filters) {
-  caps <- spec[["method"]][["capabilities"]]
-  all(vapply(names(filters), function(key) identical(caps[[key]], filters[[key]]), logical(1)))
+.validation <- function(spec, format) {
+  evidence <- spec[["method"]][["validation"]]
+  if (format == "list") return(evidence)
+  if (!length(evidence)) {
+    cat("Validation unknown for ", spec$op_name, ". No evidence declared.\n", sep = "")
+  } else {
+    cat("Pack-reported validation for ", spec$op_name, "\n", sep = "")
+    for (record in evidence) for (key in names(record))
+      cat(sprintf("  %-16s %s\n", key, record[[key]]))
+  }
+  invisible(evidence)
 }

@@ -12,13 +12,13 @@ Use R 4.1 or later with scworkbench 0.1.14 or later. Install the operation packs
 R CMD INSTALL .
 ```
 
-The example requires scwbRNA and scwbRepresentation, an existing matrix named `rna` and enough cells and features for five PCA dimensions. For a self-contained synthetic example run `Rscript tools/integration.R` after installation.
+The example requires scwbRNA, scwbRepresentation and scwbNetworks with the neighbor graph operations, an existing matrix named `rna` and enough cells and features for five PCA dimensions. For a self-contained synthetic example run `Rscript tools/integration.R` after installation.
 
 ## Fit a map
 
 ```r
 library(scwbClient)
-wb <- scwb_open("example.bundle", packs = c("scwbRNA", "scwbRepresentation"))
+wb <- scwb_open("example.bundle", packs = c("scwbRNA", "scwbRepresentation", "scwbNetworks"))
 wb$summary()
 wb$search("pca")
 wb$help("pca_fit")
@@ -57,15 +57,23 @@ Continue with the open client from the preceding example. Use the same functions
 
 ```r
 wb$suggest(saved$pca)
-wb$suggest(saved$pca, query = "cluster cells")
-wb$guide("leiden", from = saved$pca)
-wb$inputs("leiden")
+wb$search("neighbor", from = saved$pca, produces = "obs_table")
+wb$guide("knn_neighbors", from = saved$pca)
+wb$inputs("knn_neighbors")
 ```
 
 Suggestions match the active catalog and the available types, without sending data to an external service. The table shows matching arguments, missing input kinds, required parameters and outputs. A type match is a starting point. Check model family, table schema, cell coverage and the method's scientific assumptions. The guide prints a call template. Replace every `choose_*` placeholder with your choice. A guide never executes the method.
 
 ```r
-clusters <- rep_ops$leiden(space = saved$pca, k = 20L, seed = 4L)
+ids <- rownames(coords)
+nets <- wb$ops$scwbnetworks
+nn <- rep_ops$knn_neighbors(space = saved$pca, query_cells = ids,
+  candidate_cells = ids, k = 21L, include_query = TRUE, backend = "rann_exact")
+g <- nets$graph_from_neighbors(neighbors = nn$neighbors, k = 20L,
+  symmetrize = "union", weighting = "inverse_distance")
+cl <- nets$graph_communities(source = g$result, weight_attribute = "weight",
+  resolution = 1.2, iterations = 2L, seed = 4L)
+clusters <- nets$communities_to_cells(memberships = cl$memberships, space = saved$pca)
 p <- wb$plot(saved$map, color_by = clusters$clusters, labels = TRUE)
 ggplot2::ggsave("clusters.pdf", p, width = 7, height = 5)
 ```
@@ -80,15 +88,19 @@ wb$dotplot("rna", genes, group_by = clusters$clusters)
 
 The feature panels use a shared color scale. Dot area shows the percentage of measured cells above zero. Color shows the mean on the stored scale, including measured zeros. No normalization is applied at plot time. Missing values are excluded from those calculations. Inspect `p$data` for the plotted data. These are editable ggplot objects. Save or register figures explicitly if they belong in the permanent record.
 
-For within-population kNN in scwbRepresentation 0.1.2, setting `include_query = FALSE` excludes the entire query group from the candidate pool. For self-exclusion only, specify both cell populations explicitly, include the query group, request one extra neighbor, remove self matches by cell ID and truncate to the requested count. Check that the selected cells have coordinates.
+For within-population kNN, setting `include_query = FALSE` excludes the entire query group from the candidate pool. For self-exclusion only, specify both cell populations explicitly, include the query group, request one extra neighbor, remove self matches by cell ID and truncate to the requested count. Check that the selected cells have coordinates.
 
-Keep the clustering behind the figure if you intend to use it later.
+Keep the graph and clustering behind the figure. To compare resolutions,
+reuse the graph in another community call. Node memberships become a cell vector
+only after checking the matching cell axis. The older combined Leiden method
+remains callable by name for reproducibility. Use
+`wb$search(include_deprecated = TRUE)` for the full catalog.
 Closing an unfinished session leaves its checkpoint in the workspace.
 For a handoff, record the map and cluster keys and the reason for choosing them.
 
 ```r
-labels <- wb$keep(groups = clusters$clusters)
-print(c(map = map_key, groups = labels$groups$key))
+labels <- wb$keep(graph = g$result, groups = clusters$clusters)
+print(c(map = map_key, vapply(labels, function(ref) ref$key, "")))
 wb$close()
 ```
 
@@ -162,9 +174,11 @@ wb <- scwbClient::scwb_open("example.bundle", packs = "scwbStatistics", read_onl
 wb$search("differential expression", test = "wilcoxon")
 method <- wb$method("de_wilcox", format = "list")
 if (!is.null(method)) print(method$compatibility)
-g <- wb$guide("scwbstatistics::de_wilcox")
-g$call
-if (!is.null(g$example)) cat(readLines(g$example$path), sep = "\n")
+wb$search(test = "wilcoxon", fold_change = "seurat_lognormalize",
+          adjustment_scope = "all_features", explain = TRUE)
+wb$method("de_wilcox", section = "definition")
+wb$validation("de_wilcox")
+wb$example("de_wilcox")
 wb$close()
 ```
 
@@ -179,3 +193,27 @@ limitations together. Capability filters require exact declared values.
 An empty search means no active method declares every requested capability
 and matches the query. A pack without method notes can still execute. Check
 its documentation before interpreting a missing declaration.
+
+## Inspect a handoff
+
+For a quiet bundle open a read-only client and inspect `wb$overview()` for
+the cell count, matrices, spaces, reference keys and session states. The staged
+table covers only the checkpoint attached to this client. Other unfinished
+work appears in the session inventory. An unresolved binding warrants a
+history check. Confirm actual training settings using a retained fit summary.
+
+For a possibly active writer, call `scwb_status(path)` before opening the bundle.
+If SQLite WAL sidecars prevent read-only access, wait for the writer to finish,
+close other connections and follow the core finalization instructions on a
+writable copy. Never remove sidecars to bypass the check.
+
+Use `wb$example("peakvi_fit")` after activating scwbLatent to see the client
+call and installed teaching script. A qualified operation identifier such as
+`scwblatent::peakvi_fit` names a catalog entry. Invoke it with
+`wb$ops$scwblatent$peakvi_fit(...)` after supplying the required arguments.
+
+For a missing match, `explain = TRUE` lists which requested capabilities
+are undeclared and which values differ. The exact column refers to declared
+capabilities only. Verify each method's scientific assumptions independently.
+`wb$validation()` shows pack-reported evidence without rerunning the tests.
+Missing evidence leaves compatibility unknown.

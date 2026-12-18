@@ -7,7 +7,8 @@ b <- wb_init_bundle(path)
 invisible(wb_define_cells(b,paste0("c",1:20)))
 wb_close_bundle(b)
 wb <- scwb_open(path, packs=packs, read_only=TRUE)
-ops <- wb$search()$operation
+all_ops <- wb$search(include_deprecated = TRUE)
+ops <- all_ops$operation
 for (id in ops) {
   parts <- strsplit(id, "::", fixed=TRUE)[[1]]
   if (length(parts)==1L) parts <- c("core",parts)
@@ -26,8 +27,14 @@ for(query in c("neighbour","marker genes","cluster cells","normalize RNA","chrom
   print(matches[,c("operation","missing_inputs")])
 }
 stopifnot(wb$search("neighbour")$operation[1]=="scwbrepresentation::knn_neighbors",
-          wb$search("cluster cells")$operation[1]=="scwbrepresentation::leiden",
+
           "scwbstatistics::de_wilcox" %in% wb$search("marker genes")$operation,
-          nrow(wb$suggest(limit=Inf))==length(ops))
+          nrow(wb$suggest(limit=Inf)) == sum(!all_ops$deprecated))
+old <- "scwbrepresentation::leiden"
+if (old %in% all_ops$operation[all_ops$deprecated]) {
+  stopifnot(!old %in% wb$search()$operation, !old %in% wb$suggest(limit=Inf)$operation,
+            "scwbnetworks::graph_communities" %in% wb$search("cluster cells")$operation,
+            is.function(wb$ops$scwbrepresentation$leiden))
+}
 wb$close()
 cat("PASS ranked discovery across all packs\n")

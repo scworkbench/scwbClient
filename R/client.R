@@ -125,7 +125,7 @@
 
 scwb_open <- function(path, packs = character(), workspace_root = NULL,
                       read_only = FALSE, resume = NULL) {
-  if (!.text(path) || !dir.exists(path)) .abort("Supply the directory of an existing bundle.")
+  if (!.text(path) || !dir.exists(path)) .abort("Supply an existing bundle directory. For a new source, see scwb_help('import').")
   if (!is.logical(read_only) || length(read_only) != 1L || is.na(read_only))
     .abort("read_only must be TRUE or FALSE.")
   if (read_only && !is.null(resume)) .abort("Cannot resume in read-only mode.")
@@ -143,9 +143,16 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb <- new.env(parent = emptyenv())
   class(wb) <- "scwb_client"
   wb$refresh <- function(packs = character()) .refresh(ctx, wb, packs)
-  wb$search <- function(query = "", ...) .search(ctx, query, list(...))
-  wb$method <- function(operation, format = c("text", "list"))
-    .method(.find_op(ctx, operation), match.arg(format))
+  wb$search <- function(query = "", ..., produces = NULL, from = NULL,
+                         include_deprecated = FALSE, explain = FALSE)
+    .search(ctx, query, list(...), produces, from, include_deprecated, explain)
+  wb$method <- function(operation, format = c("text", "list"), section = NULL)
+    .method(.find_op(ctx, operation), match.arg(format), section)
+  wb$validation <- function(operation, format = c("text", "list"))
+    .validation(.find_op(ctx, operation), match.arg(format))
+  wb$example <- function(operation, from = NULL, format = c("text", "list"))
+    .example(ctx, operation, from, match.arg(format))
+  wb$overview <- function() .overview(ctx)
   wb$help <- function(operation) .help_op(.find_op(ctx, operation), ctx$examples)
   wb$inputs <- function(operation) .inputs(ctx, .find_op(ctx, operation))
   wb$suggest <- function(from = NULL, query = "", limit = 10L) .suggest(ctx, from, query, limit)
@@ -186,4 +193,16 @@ print.scwb_client <- function(x, ...) {
   if (!is.null(s$workspace)) cat("Workspace ", s$workspace, "\n", sep = "")
   if (s$paused) cat("Execution paused. Inspect sessions before resuming.\n")
   invisible(x)
+}
+
+# Inventory only. Never infer completion, cluster counts or execution devices
+# from output names, and never load assay/model payloads as a side effect.
+.overview <- function(ctx) {
+  info <- .summary(ctx)
+  index <- .index(ctx, FALSE)
+  sessions <- scwb_status(ctx$path, ctx$root)
+  c(info, list(cells = length(scworkbench::wb_cells(ctx$b, cell_set = "all")),
+               retained = index[index$state == "retained", , drop = FALSE],
+               unresolved = index[index$state != "retained", , drop = FALSE],
+               staged = .index(ctx, TRUE), sessions = sessions))
 }

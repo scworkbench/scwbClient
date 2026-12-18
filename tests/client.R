@@ -12,6 +12,14 @@ reject <- function(expr, pattern) {
 wb <- scwb_open(path, read_only=TRUE)
 stopifnot(is.environment(wb), !dir.exists(paste0(path,".sessions")),
           nrow(wb$staged()) == 0L, nrow(wb$search()) > 0L)
+view <- wb$overview()
+stopifnot(view$cells == 20L, !nrow(view$staged), !nrow(view$sessions),
+          !nrow(wb$search(produces="nonexistent")),
+          is.null(wb$validation("cell_set_derive",format="list")),
+          any(grepl("unknown",capture.output(wb$validation("cell_set_derive")))),
+          is.call(wb$example("cell_set_derive",format="list")$call))
+reject(wb$search(produces=c("space","matrix")),"primitive")
+reject(wb$search(explain=NA),"TRUE or FALSE")
 op <- wb$ops$core$cell_set_derive
 stopifnot(is.function(op))
 reject(op("all"),"exact")

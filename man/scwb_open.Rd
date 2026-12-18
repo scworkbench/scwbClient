@@ -33,9 +33,25 @@ exact named arguments. Defaults are evaluated by scworkbench.
 }
 \section{Discovery and execution}{
 \describe{
+  \item{\code{wb$overview()}}{Named list including the summary, total cells,
+    retained and unresolved entries, this client's staged entries and session
+    states. For a live writer call \code{scwb_status(path)} before opening.
+    If WAL sidecars prevent read-only access, wait for the writer to finish,
+    close other connections and follow core finalization on a writable copy.
+    Leave SQLite sidecars intact.}
   \item{\code{wb$summary()}}{Bundle, pack and current workspace information.}
-  \item{\code{wb$search(query = "", ...)}}{Search operation names, titles and descriptions. Extra named strings require exact capability matches.}
-  \item{\code{wb$method(operation, format = "text")}}{Print declared scientific assumptions, algorithm, definitions, limitations, capabilities, example and defaults. Use \code{format = "list"} to retrieve the record or \code{NULL} for undeclared methods.}
+  \item{\code{wb$search(query = "", ...)}}{Search operation names, titles and descriptions. Extra named strings require exact capability matches. For
+    \code{produces}, \code{from}, \code{explain} and \code{include_deprecated}
+    see \link{discovery}.}
+  \item{\code{wb$method(operation, format = "text", section = NULL)}}{Print declared scientific assumptions, algorithm, definitions, limitations, capabilities, example and defaults. Use \code{format = "list"} to retrieve the record or \code{NULL} for undeclared methods.
+    Select one field with \code{section}, for example \code{"definition"}.
+    The returned record preserves its field name.}
+  \item{\code{wb$validation(operation, format = "text")}}{Print pack-reported
+    evidence. List format returns records or \code{NULL} for unknown evidence.
+    These calls do not run the underlying tests.}
+  \item{\code{wb$example(operation, from = NULL, format = "text")}}{Show the
+    activation template, client call and installed teaching script where
+    available. List format returns setup, call, path and script. Nothing runs.}
   \item{\code{wb$status()}, \code{wb$wait()}}{Observe operations as in \code{\link{scwb_status}}.}
   \item{\code{wb$inputs(operation)}}{Return possible inputs by declared kind.
     Use a key with \code{wb$get()} or an imported matrix or space ID directly.

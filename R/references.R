@@ -19,6 +19,10 @@ print.scwb_ref <- function(x, ...) {
 
 .outputs <- function(x) structure(x, class = "scwb_outputs")
 
+# Base iterators call as.list() before selecting positional elements. Strip
+# the collection class there, while keeping direct lookups strictly named.
+as.list.scwb_outputs <- function(x, ...) unclass(x)
+
 `$.scwb_outputs` <- function(x, name) x[[name]]
 
 `[[.scwb_outputs` <- function(x, i, ...) {

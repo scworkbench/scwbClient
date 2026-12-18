@@ -7,6 +7,18 @@ deterministic and local. They use the registered catalog, current bundle and
 staged results. They never run an operation.
 }
 \section{Methods}{
+\code{wb$search(query = "", ..., produces = NULL, from = NULL,
+include_deprecated = FALSE, explain = FALSE)} restricts candidates by exact
+output primitive kind and by input kind matching a reference. Supply
+capabilities as named string arguments. With \code{explain = TRUE}, the
+table includes rows with conflicting or missing declarations, showing
+\code{exact}, \code{undeclared} and \code{conflicts}. The query and kind
+constraints still apply. Exact refers to declared capabilities, without
+certifying methodological agreement. Deprecated operations are excluded
+from search and suggestions by default. Include them in search explicitly
+or select one directly by name. Use \code{wb$help()} for its replacement.
+
+
 \code{wb$suggest(from = NULL, query = "", limit = 10L)} returns a ranked
 data frame. Supply one output reference as \code{from} to require a matching
 input kind. An optional text query matches terms in names, titles, intents,
