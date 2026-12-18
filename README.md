@@ -38,6 +38,27 @@ map_key <- saved$map$key
 
 Use exact argument and output names. Each operation returns references. Use `wb$data(ref)` to read a result in R. Core evaluates omitted defaults and validates the operation. Input suggestions match declared types only. They cannot establish that a method is scientifically appropriate.
 
+## Record why a result was chosen
+
+Use `wb$decide()` after keeping consequential results. It binds a report to
+the saved evidence in the bundle. The client handles temporary files.
+When recording a colleague's decision, give their name in `decided_by`
+and yours in `recorded_by`. Record only confirmed judgments.
+
+```r
+choice <- wb$decide(
+  title = "Keep the PCA as the basis for clustering",
+  rationale = "Use all five fitted dimensions. Reserve the map for display.",
+  evidence = list(pca = saved$pca, display = saved$map),
+  decided_by = "Tutorial analyst",
+  uncertainty = "Sensitivity to the dimension count remains open.")
+print(choice$capsule_id)
+```
+
+Use a new capsule for a later decision. To correct a mistaken statement,
+supply a unique title and `correction_of = choice$capsule_id`. The earlier
+record stays readable. See `help("decisions", package = "scwbClient")`.
+
 ## Read a result
 
 Pass references directly to operations. Use these methods when you want to inspect or export a value, including before retention.
@@ -132,6 +153,12 @@ print(maps)
 stopifnot(nrow(maps) == 1L)
 map <- wb$get(maps$key)
 wb$history(map)
+print(wb$decisions())
+for (id in wb$decisions(for_result = map)$capsule_id) {
+  entry <- wb$decision(id)
+  print(entry$reports)
+  print(entry$inputs)
+}
 xy <- wb$data(map)
 plot(xy$x, xy$y, asp = 1)
 wb$close()
@@ -153,11 +180,12 @@ When several results match, choose by the full key and inspect their histories. 
 
 ## Verification
 
-Run `R CMD build .` and then `R CMD check --no-manual scwbClient_0.2.1.tar.gz`. The matrix and plotting tests use BPCells and ggplot2 when available. Additional scripts exercise the installed client with synthetic data.
+Run `R CMD build .` and then `R CMD check --no-manual scwbClient_0.2.2.tar.gz`. The matrix and plotting tests use BPCells and ggplot2 when available. Additional scripts exercise the installed client with synthetic data.
 
 | Script in tools/ | Coverage |
 |---|---|
 | onboarding.R | Runs both onboarding tutorials, the operator inspection example and this README in fresh R processes. Pass a core onboarding directory to test a source checkout. |
+| decisions.R | Retention, decision registration, correction, verified report and read-only review |
 | integration.R | Normalization, PCA, UMAP, selective retention, kNN and reopening |
 | handoff.R | Three independent R processes, failed execution, recovery and read-only handoff |
 | branches.R | Alternative fits, invalid references, duplicate selectors and exact output names |
@@ -202,7 +230,9 @@ its documentation before interpreting a missing declaration.
 ## Inspect a handoff
 
 For a quiet bundle open a read-only client and inspect `wb$overview()` for
-the cell count, matrices, spaces, reference keys and session states. The staged
+the cell count, matrices, spaces, reference keys, decisions and session states.
+Start with `wb$decisions()` and read relevant reports before revising a branch.
+Use `scwbClient::scwb_help("decisions")` for the worked example. The staged
 table covers only the checkpoint attached to this client. Other unfinished
 work appears in the session inventory. An unresolved binding warrants a
 history check. Confirm actual training settings using a retained fit summary.

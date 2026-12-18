@@ -1,0 +1,73 @@
+library(scworkbench)
+library(scwbClient)
+reject <- function(expr, pattern) {
+  msg <- tryCatch({force(expr); ""}, error = conditionMessage)
+  if (!grepl(pattern, msg, fixed = TRUE)) stop("Expected ",pattern," got ",msg)
+}
+path <- tempfile()
+b <- wb_init_bundle(path)
+set.seed(37)
+ids <- paste0("cell",1:40)
+invisible(wb_define_cells(b,ids))
+invisible(wb_attach_matrix(b,"rna",matrix(rpois(40*40,4),40,40,
+  dimnames=list(paste0("G",1:40),ids)),feature_type="gene"))
+wb_close_bundle(b)
+wb <- scwb_open(path,packs="scwbRepresentation")
+stopifnot(!nrow(wb$decisions()))
+fit <- wb$ops$scwbrepresentation$pca_fit(matrix="rna",n_components=5L,seed=1L)
+reject(wb$decide("test","test",fit$space,"A"),"wb$keep")
+s <- wb$keep(space=fit$space, loadings=fit$loadings, other=fit$fit_summary)
+reject(wb$decide("test","test",list(),"A"),"at least one")
+reject(wb$decide("test","test",list(s$space,s$space),"A"),"Repeated")
+note <- wb$decide("Use five dimensions","Review of loadings.\nQuoted \"test\" and β.",
+   list(s$space,s$loadings), "Reviewer", recorded_by="Analyst", decided_at="2026-12-18",
+   alternatives="Four dimensions", uncertainty="Depth effects")
+id <- note$capsule_id
+stopifnot(nrow(note$inputs)==2L, nrow(wb$decisions(s$loadings))==1L,
+  nrow(wb$decisions(s$space$key))==1L,!nrow(wb$decisions(s$other)))
+reject(wb$decide("Use five dimensions","test",s$space,"A"),"already exists")
+reject(wb$decide("New","test",s$space,"A",correction_of="bogus"),"Unknown decision")
+second <- wb$decide("Review dimensions","Check a second fit.",s$space,"Reviewer",correction_of=id)
+stopifnot(second$relationships$related_capsule_id==id,
+  second$relationships$relationship_type=="correction_of",nrow(wb$overview()$decisions)==2L)
+wb$close()
+reject(wb$decisions(),"closed")
+b <- wb_open_bundle(path)
+# Reproduce the report from this fixture's trusted generated source in isolation.
+local({
+  tmp <- tempfile()
+  dir.create(tmp)
+  old <- setwd(tmp)
+  on.exit(setwd(old))
+  sys.source(wb_capsule_script_path(b, id), envir = new.env(parent = baseenv()))
+  stopifnot(identical(unname(tools::md5sum("decision.md")),
+                      unname(tools::md5sum(wb_capsule_output_path(b, id, "decision")))))
+})
+stopifnot(wb_finalize_recipient_bundle(b)$ready)
+wb_close_bundle(b)
+reader <- scwb_open(path,read_only=TRUE)
+reject(reader$decisions(s$space),"this client")
+reject(reader$decide("test","test",s$space,"A"),"read-only")
+result <- reader$get(s$loadings$key)
+stopifnot(identical(reader$decisions(result)$capsule_id,id))
+full <- reader$decision(id)
+stopifnot(grepl("Depth effects",full$reports$decision),grepl("β",full$reports$decision),
+  grepl(result$key,full$reports$decision,fixed=TRUE),full$created_by=="Analyst",
+  identical(note$inputs,full$inputs))
+reader$close()
+stopifnot(wb_bundle_validation_report(path,"recipient")$ok)
+# Exercise the documented graph and partition evidence on the same bundle.
+wb <- scwb_open(path, packs=c("scwbRepresentation","scwbNetworks"))
+space <- wb$get(s$space$key)
+guide <- readLines(system.file("onboarding","RECIPES.md",package="scworkbench"))
+starts <- grep("^```r$",guide)
+ends <- grep("^```$",guide)
+for (i in starts) {
+  lines <- guide[(i+1L):(min(ends[ends>i])-1L)]
+  if (any(grepl("graph_from_neighbors|wb\\$decide",lines)))
+    eval(parse(text=lines))
+}
+stopifnot(nrow(wb$decisions(saved$graph))==1L,
+  identical(wb$decisions(saved$groups),wb$decisions(saved$graph)))
+wb$close()
+cat("PASS decision capsules, evidence retrieval, corrections and recipient validation\n")

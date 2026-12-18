@@ -178,6 +178,13 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$export <- function(ref, path) .export_result(ctx, ref, path)
   wb$keep <- function(..., .prefix = NULL, .description = NULL)
     .keep(ctx, list(...), .prefix, .description)
+  wb$decide <- function(title, rationale, evidence, decided_by, alternatives = NULL,
+                        uncertainty = NULL, recorded_by = decided_by, decided_at = NULL,
+                        correction_of = NULL)
+    .decide(ctx, title, rationale, evidence, decided_by, alternatives, uncertainty,
+            recorded_by, decided_at, correction_of)
+  wb$decisions <- function(for_result = NULL) .decisions(ctx, for_result)
+  wb$decision <- function(capsule_id) .decision(ctx, capsule_id)
   wb$receipt <- function() { .open(ctx); ctx$receipt }
   wb$close <- function() .close(ctx)
   wb$refresh(packs)
@@ -204,5 +211,5 @@ print.scwb_client <- function(x, ...) {
   c(info, list(cells = length(scworkbench::wb_cells(ctx$b, cell_set = "all")),
                retained = index[index$state == "retained", , drop = FALSE],
                unresolved = index[index$state != "retained", , drop = FALSE],
-               staged = .index(ctx, TRUE), sessions = sessions))
+               decisions = .decisions(ctx), staged = .index(ctx, TRUE), sessions = sessions))
 }
