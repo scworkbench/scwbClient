@@ -42,7 +42,10 @@ setup <- c('b <- scworkbench::wb_init_bundle("example.bundle")',
   'scworkbench::wb_attach_matrix(b, "rna", m, feature_type = "gene")',
   'scworkbench::wb_close_bundle(b)')
 examples <- blocks("README.md")
-stopifnot(length(examples) == 7L)
-run("fit", c(setup, unlist(examples[1:5])), demo)
-run("read", examples[[6]], demo)
-run("guide", examples[[7]], demo)
+# The two standalone sessions follow the continuous fit and export example.
+n <- length(examples)
+stopifnot(n >= 3L, any(grepl("wb$export(", unlist(examples), fixed = TRUE)))
+run("fit", c(setup, unlist(examples[seq_len(n - 2L)])), demo)
+stopifnot(file.size(file.path(demo, "coordinates.tsv.gz")) > 0L)
+run("read", examples[[n - 1L]], demo)
+run("guide", examples[[n]], demo)

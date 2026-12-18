@@ -90,6 +90,18 @@ print(c(map = map_key, groups = labels$groups$key))
 wb$close()
 ```
 
+## Monitor a background job
+
+Use `scwb_status("example.bundle")` from another process while the worker is
+running. It reads session metadata without opening the database. If you
+provided a custom workspace root, supply it here too. Once you identify the
+expected session and operation, call
+`scwb_wait("example.bundle", session_id = id, timeout = 600)` with its ID.
+A timeout or an unknown writer on another machine is inconclusive. Before
+retrying a computation, check the worker exit and retained results. For an
+open client use `wb$status()` and `wb$wait(session_id = id)`. These calls
+require core with live session monitoring support.
+
 ## Continue in another R process
 
 ```r
@@ -145,6 +157,9 @@ groups to the call template even when the underlying interface permits NULL.
 
 ```r
 wb <- scwbClient::scwb_open("example.bundle", packs = "scwbStatistics", read_only = TRUE)
+wb$search("differential expression", test = "wilcoxon")
+method <- wb$method("de_wilcox", format = "list")
+if (!is.null(method)) print(method$compatibility)
 g <- wb$guide("scwbstatistics::de_wilcox")
 g$call
 if (!is.null(g$example)) cat(readLines(g$example$path), sep = "\n")
@@ -155,3 +170,10 @@ The example is a standalone R script using a temporary bundle. Review it
 before running in a separate R process. Neither help nor discovery executes
 example code. Replace the template's choices with values from your experiment.
 Older packs without an example index retain the schema-based template.
+
+
+Use `wb$method("de_wilcox")` to print the method, assumptions, defaults and
+limitations together. Capability filters require exact declared values.
+An empty search means no active method declares every requested capability
+and matches the query. A pack without method notes can still execute. Check
+its documentation before interpreting a missing declaration.
