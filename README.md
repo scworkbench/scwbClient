@@ -1,5 +1,7 @@
 # scwbClient
 
+Start with `scwbClient::scwb_help()` before opening a bundle. Use `scwbClient::scwb_help("import")` for a new data file, `scwbClient::scwb_help("continue")` for saved results or `scwbClient::scwb_help("sessions")` for unfinished work. These guides ship with current core.
+
 An R client for working with an existing scworkbench bundle. Activated packs supply callable functions. The client maintains a durable session, and core records the operations and dependencies.
 
 ## Install

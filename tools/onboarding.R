@@ -49,3 +49,19 @@ run("fit", c(setup, unlist(examples[seq_len(n - 2L)])), demo)
 stopifnot(file.size(file.path(demo, "coordinates.tsv.gz")) > 0L)
 run("read", examples[[n - 1L]], demo)
 run("guide", examples[[n]], demo)
+
+# A fresh process per task. Read from the installed core by default.
+tasks <- tempfile("task-guides-")
+dir.create(tasks)
+for (name in c("IMPORT_DATA", "CONTINUE_ANALYSIS", "DISCOVERY",
+               "ANALYSIS_WORKFLOW", "RESULTS", "PACK_DEVELOPMENT")) {
+  text <- unlist(blocks(file.path(guides, paste0(name, ".md"))))
+  stopifnot(length(text) > 0L)
+  run(name, text, tasks)
+}
+stopifnot(file.size(file.path(tasks, "pca-coordinates.tsv")) > 0)
+run("leave_checkpoint", c(
+  'wb <- scwbClient::scwb_open("example.bundle", packs = "scwbRepresentation")',
+  'fit <- wb$ops$scwbrepresentation$pca_fit(matrix="logrna", n_components=4L, seed=2L)',
+  'wb$close()'), tasks)
+run("recover", unlist(blocks(file.path(guides, "SESSION_RECOVERY.md"))), tasks)
