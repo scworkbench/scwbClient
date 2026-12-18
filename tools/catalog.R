@@ -26,8 +26,12 @@ for(query in c("neighbour","marker genes","cluster cells","normalize RNA","chrom
   stopifnot(nrow(matches)>0L, all(matches$operation %in% wb$search(query)$operation))
   print(matches[,c("operation","missing_inputs")])
 }
-stopifnot(wb$search("neighbour")$operation[1]=="scwbrepresentation::knn_neighbors",
-
+for (term in c("neighbour", "neighbors")) {
+  first <- "scwbrepresentation::knn_neighbors"
+  stopifnot(wb$search(term)$operation[1] == first,
+            wb$suggest(query = term, limit = 1L)$operation[1] == first)
+}
+stopifnot(wb$search("graph_from_neighbors")$operation[1] == "scwbnetworks::graph_from_neighbors",
           "scwbstatistics::de_wilcox" %in% wb$search("marker genes")$operation,
           nrow(wb$suggest(limit=Inf)) == sum(!all_ops$deprecated))
 old <- "scwbrepresentation::leiden"

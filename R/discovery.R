@@ -76,7 +76,11 @@
     0
   }, numeric(1))
   if (!all(hits > 0)) return(0)
-  sum(hits) + 10 * (tolower(query) %in% c(op, x$op_name))
+  # Break lexical ties in favor of operations producing the requested value.
+  # A search for "neighbor" should find the producer before a graph consumer.
+  outputs <- .words(names(x$produces))
+  produces <- any(c(terms, paste0(terms, "s")) %in% outputs)
+  sum(hits) + 10 * (tolower(query) %in% c(op, x$op_name)) + 0.5 * produces
 }
 
 .suggest <- function(ctx, from, query, limit) {
