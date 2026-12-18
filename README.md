@@ -90,6 +90,11 @@ The feature panels use a shared color scale. Dot area shows the percentage of me
 
 For within-population kNN, setting `include_query = FALSE` excludes the entire query group from the candidate pool. For self-exclusion only, specify both cell populations explicitly, include the query group, request one extra neighbor, remove self matches by cell ID and truncate to the requested count. Check that the selected cells have coordinates.
 
+Before clustering a large graph, review the memory budget in
+`wb$guide("graph_communities")`. For example, on a host with sufficient
+available RAM, set `memory_bytes = 1610612736L` in the community call to
+allow a 1.5 GiB estimate. Actual memory depends on graph size and attributes.
+
 Keep the graph and clustering behind the figure. To compare resolutions,
 reuse the graph in another community call. Node memberships become a cell vector
 only after checking the matching cell axis. The older combined Leiden method
