@@ -27,3 +27,12 @@ if (requireNamespace("ggplot2",quietly=TRUE) && requireNamespace("BPCells",quiet
 }
 wb$close()
 stopifnot(!dir.exists(paste0(path,".sessions")))
+
+# Two packs with the same short name must require a deliberate choice.
+ctx <- list(closed = FALSE, pid = Sys.getpid(), registry = scwbClient:::.registry(),
+            specs = list("one::normalize" = 1L, "two::normalize" = 2L))
+amb <- tryCatch(scwbClient:::.find_op(ctx, "normalize"), error = identity)
+stopifnot(inherits(amb, "scwb_ambiguous_operation"),
+          identical(amb$candidates, names(ctx$specs)),
+          grepl('wb$guide("one::normalize"', conditionMessage(amb), fixed = TRUE),
+          identical(scwbClient:::.find_op(ctx, "two::normalize"), 2L))

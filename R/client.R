@@ -65,15 +65,21 @@
   .staged(ctx, result$run)
 }
 
-.keep <- function(ctx, refs, prefix, description) {
+.keep <- function(ctx, refs, prefix, description, include, warn) {
   .writable(ctx)
   .check_catalog(ctx)
-  if (!length(refs) || is.null(ctx$s)) .abort("Choose at least one staged output.")
-  refs <- lapply(refs, function(x) .resolve(ctx, x))
-  if (!all(vapply(refs, function(r) r$state == "staged", logical(1))))
-    .abort("Only staged outputs can be retained.")
-  keys <- vapply(refs, function(r) r$key, character(1))
-  if (anyDuplicated(keys)) .abort("Repeated output selection.")
+  choice <- .retention_plan(ctx, refs, include)
+  refs <- choice$refs
+  keys <- choice$keys
+  omitted <- choice$plan[!choice$plan$selected, , drop = FALSE]
+  if (!is.logical(warn) || length(warn) != 1L || is.na(warn)) .abort("Use TRUE or FALSE for .warn.")
+  if (warn && nrow(omitted)) {
+    labels <- paste0(omitted$operation, "$", omitted$output)
+    warning(warningCondition(paste0("Unselected staged outputs may remain unresolved: ",
+      paste(unique(labels), collapse = ", "),
+      ". Preview with wb$plan_keep(...) and add staged keys via .include before calling keep()."),
+      class = "scwb_unselected_outputs", omitted = omitted, call = NULL))
+  }
   rec <- .mutate(ctx, "Retention", scworkbench::wb_client_promote(
     ctx$b, ctx$s, outputs = unname(lapply(refs, .native)),
     name_prefix = prefix, description = description))
@@ -156,7 +162,8 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$help <- function(operation) .help_op(.find_op(ctx, operation), ctx$examples)
   wb$inputs <- function(operation) .inputs(ctx, .find_op(ctx, operation))
   wb$suggest <- function(from = NULL, query = "", limit = 10L) .suggest(ctx, from, query, limit)
-  wb$guide <- function(operation, from = NULL) .guide(ctx, operation, from)
+  wb$guide <- function(operation, from = NULL, format = c("text", "list"))
+    .guide(ctx, operation, from, display = match.arg(format) == "text")
   wb$plot <- function(space, ...) .map_plot(ctx, space, ...)
   wb$dotplot <- function(matrix, features, group_by, ...) .dot_plot(ctx, matrix, features, group_by, ...)
   wb$summary <- function() .summary(ctx)
@@ -170,14 +177,19 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$staged <- function() .index(ctx, TRUE)
   wb$results <- function() .index(ctx, FALSE)
   wb$get <- function(key) .get_ref(ctx, key)
+  wb$keys <- function(refs) .keys(ctx, refs)
+  wb$reopen <- function(keys) .reopen(ctx, keys)
+  wb$edges <- function(ref, max_edges = 1000000L) .edges(ctx, ref, max_edges)
   wb$history <- function(ref = NULL) .history(ctx, ref)
   wb$load <- function(ref) .load(ctx, ref)
   wb$data <- function(ref) .result_data(ctx, ref)
   wb$describe <- function(ref) .describe_result(ctx, ref)
   wb$preview <- function(ref, n = 6L) .preview_result(ctx, ref, n)
   wb$export <- function(ref, path) .export_result(ctx, ref, path)
-  wb$keep <- function(..., .prefix = NULL, .description = NULL)
-    .keep(ctx, list(...), .prefix, .description)
+  wb$plan_keep <- function(..., .include = character())
+    .retention_plan(ctx, list(...), .include)$plan
+  wb$keep <- function(..., .prefix = NULL, .description = NULL, .include = character(), .warn = TRUE)
+    .keep(ctx, list(...), .prefix, .description, .include, .warn)
   wb$decide <- function(title, rationale, evidence, decided_by, alternatives = NULL,
                         uncertainty = NULL, recorded_by = decided_by, decided_at = NULL,
                         correction_of = NULL)

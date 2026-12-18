@@ -39,7 +39,12 @@ by \code{n} cells into a dense matrix. For tables, vectors and spaces it
 loads the value and displays the first \code{n} rows or elements. For
 complex results it returns the description.
 
-\code{wb$export(ref, path)} writes a flat table, space or cell vector to a
+\code{wb$edges(ref, max_edges = 1000000L)} reads retained ordinary graphs
+as edge_id, source, target, direction and recorded double precision weight
+and distance columns. Isolated nodes and other attributes stay in the graph.
+Use core's wb_art_graph_slice for larger or non-pairwise graphs.
+
+\code{wb$export(ref, path)} writes a flat table, space, retained edge list or cell vector to a
 new file in an existing directory outside the bundle and session root.
 Use \code{.tsv}, \code{.csv}, \code{.tsv.gz} or \code{.csv.gz}. Space and
 vector exports include an explicit \code{cell_id} column. Table exports

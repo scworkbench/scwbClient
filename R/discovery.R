@@ -141,7 +141,10 @@
     as.name(paste0("choose_", n))
   }), required)
   template <- as.call(c(list(target), args))
-  result <- list(call = template, inputs = hits, interface = spec, example = example)
+  result <- list(call = template, inputs = hits, interface = spec, example = example,
+                 operation = spec$op_name, call_text = paste(deparse(template, width.cutoff = 90L), collapse = "\n"),
+                 required = required, outputs = spec$produces,
+                 parameters = .named(spec$params, vapply(spec$params, function(p) p$name, character(1))))
   if (!display) return(result)
   cat("Call template (replace choose_* with your choices)\n",
       paste(deparse(template, width.cutoff = 90L), collapse = "\n"), "\n", sep = "")

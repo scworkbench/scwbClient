@@ -1,0 +1,57 @@
+# Only plain keys cross process boundaries. Resolve staged aliases after keep()
+# and check lifecycle and ownership before handing a key to another analyst.
+.keys <- function(ctx, refs) {
+  .open(ctx)
+  if (inherits(refs, "scwb_ref")) {
+    ref <- .resolve(ctx, refs)
+    if (ref$state != "retained") .abort("Retain the result with wb$keep() before saving keys.")
+    return(ref$key)
+  }
+  if (!is.list(refs) || !length(refs) || is.null(names(refs)) ||
+      anyNA(names(refs)) || any(!nzchar(names(refs))) || anyDuplicated(names(refs)))
+    .abort("Supply one retained reference, wb$keep() outputs or a uniquely named list of references.")
+  vapply(as.list(refs), function(ref) {
+    if (!inherits(ref, "scwb_ref")) .abort("Expected retained references.")
+    .keys(ctx, ref)
+  }, character(1))
+}
+
+.reopen <- function(ctx, keys) {
+  .open(ctx)
+  if (!is.character(keys) || !length(keys) || anyNA(keys) || any(!nzchar(keys)))
+    .abort("Supply the saved character keys from wb$keys().")
+  lookup <- function(key) {
+    ref <- .get_ref(ctx, unname(key))
+    if (ref$state != "retained") .abort("Expected a retained result key. Check wb$results().")
+    .resolve(ctx, ref)
+  }
+  if (is.null(names(keys)) && length(keys) == 1L) return(lookup(keys))
+  if (is.null(names(keys)) || anyNA(names(keys)) || any(!nzchar(names(keys))) ||
+      anyDuplicated(names(keys))) .abort("Use unique result names for multiple keys.")
+  .outputs(.named(lapply(keys, lookup), names(keys)))
+}
+
+.retention_plan <- function(ctx, refs, include) {
+  .open(ctx)
+  if (!is.character(include) || anyNA(include)) .abort("Supply staged keys from wb$plan_keep() in .include.")
+  extra <- lapply(include, function(k) .get_ref(ctx, unname(k)))
+  refs <- c(refs, extra)
+  if (!length(refs) || is.null(ctx$s)) .abort("Choose at least one staged output.")
+  refs <- lapply(refs, function(x) .resolve(ctx, x))
+  if (!all(vapply(refs, function(r) r$state == "staged", logical(1))))
+    .abort("Only staged outputs can be retained.")
+  keys <- vapply(refs, function(r) r$key, character(1))
+  if (anyDuplicated(keys)) .abort("Repeated output selection.")
+  plan <- .index(ctx, TRUE)
+  plan$selected <- plan$key %in% keys
+  list(refs = refs, keys = keys, plan = plan)
+}
+
+.edges <- function(ctx, ref, max_edges = 1000000L) {
+  x <- .resolve(ctx, ref)
+  if (x$kind != "graph" || x$state != "retained")
+    .abort("Supply a retained graph. Use wb$keep(graph = result) before exporting.")
+  if (!"wb_art_graph_edges" %in% getNamespaceExports("scworkbench"))
+    .abort("Install a scworkbench build exporting wb_art_graph_edges().")
+  getExportedValue("scworkbench", "wb_art_graph_edges")(ctx$b, x$id, max_edges)
+}

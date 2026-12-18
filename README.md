@@ -79,11 +79,14 @@ Continue with the open client from the preceding example. Use the same functions
 ```r
 wb$suggest(saved$pca)
 wb$search("neighbor", from = saved$pca, produces = "obs_table")
-wb$guide("knn_neighbors", from = saved$pca)
+guide <- wb$guide("scwbrepresentation::knn_neighbors", from = saved$pca, format = "list")
+print(guide$call_text)
+print(names(guide$parameters))
+print(names(guide$outputs))
 wb$inputs("knn_neighbors")
 ```
 
-Suggestions match the active catalog and the available types, without sending data to an external service. The table shows matching arguments, missing input kinds, required parameters and outputs. A type match is a starting point. Check model family, table schema, cell coverage and the method's scientific assumptions. The guide prints a call template. Replace every `choose_*` placeholder with your choice. A guide never executes the method.
+Suggestions match the active catalog and the available types, without sending data to an external service. The table shows matching arguments, missing input kinds, required parameters and outputs. A type match is a starting point. Check model family, table schema, cell coverage and the method's scientific assumptions. The default guide prints a call template. The list format returns quietly. When a short name is ambiguous, choose one of the qualified names in the error. Replace every `choose_*` placeholder with your choice. A guide never executes the method.
 
 ```r
 ids <- rownames(coords)
@@ -125,15 +128,21 @@ Closing an unfinished session leaves its checkpoint in the workspace.
 For a handoff, record the map and cluster keys and the reason for choosing them.
 
 ```r
-labels <- wb$keep(graph = g$result, groups = clusters$clusters)
-print(c(map = map_key, vapply(labels, function(ref) ref$key, "")))
+plan <- wb$plan_keep(graph = g$result, groups = clusters$clusters)
+print(plan[!plan$selected, c("operation", "output")])
+extra <- plan$key[plan$output %in% c("memberships", "communities", "run_summary")]
+labels <- wb$keep(graph = g$result, groups = clusters$clusters, .include = extra)
+saveRDS(c(map = map_key, wb$keys(labels)), "map-keys.rds")
+wb$export(labels$graph, "edges.tsv.gz")
 wb$close()
 ```
+
+The plan covers the current staged session. A warning identifies unselected outputs before publication. Some companions may be retained automatically. Inspect `wb$receipt()` and `wb$results()` to confirm. After reopening the same bundle, use `refs <- wb$reopen(readRDS("map-keys.rds"))` and `wb$data(refs$groups)`. The retained graph remains available as `refs$graph`. Use `wb$edges(refs$graph)` for its ordinary edges with endpoint IDs, direction, weight and distance when recorded.
 
 ## Monitor a background job
 
 Use `scwb_status("example.bundle")` from another process while the worker is
-running. It reads session metadata without opening the database. If you
+running. Inspect `phase`, `elapsed_seconds` and `last_activity` for the latest observed transition. Long calculations can stay in one phase. The monitor reads session metadata without opening the database. If you
 provided a custom workspace root, supply it here too. Once you identify the
 expected session and operation, call
 `scwb_wait("example.bundle", session_id = id, timeout = 600)` with its ID.
@@ -180,7 +189,7 @@ When several results match, choose by the full key and inspect their histories. 
 
 ## Verification
 
-Run `R CMD build .` and then `R CMD check --no-manual scwbClient_0.2.2.tar.gz`. The matrix and plotting tests use BPCells and ggplot2 when available. Additional scripts exercise the installed client with synthetic data.
+Run `R CMD build .` and then `R CMD check --no-manual scwbClient_0.2.3.tar.gz`. The matrix and plotting tests use BPCells and ggplot2 when available. Additional scripts exercise the installed client with synthetic data.
 
 | Script in tools/ | Coverage |
 |---|---|

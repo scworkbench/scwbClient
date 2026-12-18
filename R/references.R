@@ -96,6 +96,7 @@ print.scwb_outputs <- function(x, ...) {
 
 .get_ref <- function(ctx, key) {
   .open(ctx)
+  if (inherits(key, "scwb_ref")) .abort("Use wb$get(ref$key) for a retained reference. Save wb$keys(saved) for reuse with wb$reopen().")
   if (!.text(key)) .abort("Supply a key from wb$results() or wb$staged().")
   parts <- strsplit(key, "/", fixed = TRUE)[[1L]]
   if (length(parts) != 3L || any(!nzchar(parts))) .abort("Invalid result key.")
@@ -112,7 +113,7 @@ print.scwb_outputs <- function(x, ...) {
 .resolve <- function(ctx, x) {
   .open(ctx)
   if (!inherits(x, "scwb_ref") || !identical(x$owner, ctx$owner))
-    .abort("Expected a reference from this client. Reopen retained results with wb$get(key).")
+    .abort("Expected a reference from this client. Reopen retained results with wb$get(key) or wb$reopen(saved_keys).")
   if (x$state == "staged") {
     if (identical(x$scope, ctx$s$session_id) && !is.null(ctx$s$runs[[x$run]])) return(x)
     x <- ctx$saved[[x$key]]

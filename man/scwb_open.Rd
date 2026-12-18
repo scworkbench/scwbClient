@@ -71,7 +71,16 @@ exact named arguments. Defaults are evaluated by scworkbench.
     reload the current checkpoint. After a failed execution, inspect the
     original condition and session state before continuing.}
   \item{\code{wb$staged()}}{List outputs in the active session.}
-  \item{\code{wb$keep(..., .prefix = NULL, .description = NULL)}}{
+  \item{\code{wb$keys(refs)}, \code{wb$reopen(keys)}}{
+    Extract a single retained key or a named character vector from a keep result.
+    Save with \code{saveRDS(wb$keys(saved), "keys.rds")}. In a fresh client on
+    the same bundle use \code{wb$reopen(readRDS("keys.rds"))}.}
+  \item{\code{wb$plan_keep(..., .include = character())}}{
+    Preview all staged keys and the selected column without publishing.}
+  \item{\code{wb$keep(..., .prefix = NULL, .description = NULL, .include = character(), .warn = TRUE)}}{
+    Add exact staged keys with .include. The scwb_unselected_outputs warning
+    carries an omitted table. Unselected companions may be retained automatically.
+    Use .warn = FALSE after reviewing the plan.
     Retain selected staged references and their required dependencies.
     Argument names label the returned references locally. Core controls
     publication names and companion outputs. Successful promotion ends the

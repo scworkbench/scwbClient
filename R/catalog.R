@@ -90,8 +90,14 @@
   if (!.text(id)) .abort("Specify an operation name.")
   ids <- names(ctx$specs)
   hits <- if (id %in% ids) id else ids[sub("^.*::", "", ids) == id]
-  if (length(hits) != 1L)
-    .abort("Supply a unique operation name. Use wb$search(). ", paste(hits, collapse = ", "))
+  if (!length(hits))
+    .abort("Unknown operation ", id, ". Use wb$search() to inspect activated packs.")
+  if (length(hits) > 1L) {
+    choices <- paste0('wb$guide("', hits, '", format = "list")')
+    stop(errorCondition(paste0("Ambiguous operation ", id, ". Choose a qualified name: ",
+      paste(choices, collapse = " or ")), class = "scwb_ambiguous_operation",
+      candidates = hits, call = NULL))
+  }
   ctx$specs[[hits]]
 }
 

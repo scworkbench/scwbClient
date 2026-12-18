@@ -27,3 +27,12 @@ tab <- read.csv(file)
 stopifnot(identical(tab$cell_id, ids), identical(tab$value, values),
           inherits(try(wb$export(ref, file), silent = TRUE), "try-error"))
 wb$close()
+
+wb <- scwb_open(path, read_only = TRUE)
+stopifnot(identical(wb$data(wb$reopen(saved$condition$key)), expected),
+          inherits(try(wb$keys(saved), silent = TRUE), "try-error"),
+          inherits(try(wb$reopen(saved$condition), silent = TRUE), "try-error"))
+quiet <- capture.output(g <- wb$guide("metadata_cell_vector", format = "list"))
+stopifnot(!length(quiet), is.call(g$call), is.character(g$call_text),
+          length(g$outputs) > 0L, identical(g$outputs, g$interface$produces))
+wb$close()

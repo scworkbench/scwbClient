@@ -8,6 +8,7 @@
     space = , space_2d = "cells by dimensions (cell_id, x, y for 2D)",
     matrix = "matrix handle (features by cells)",
     model_ref = "model reference",
+    graph = "graph reference (wb$edges after retention)",
     "reference")
 }
 
@@ -85,7 +86,7 @@
   path <- file.path(dest, basename(path))
   if (file.exists(path) || .text(Sys.readlink(path))) .abort("Destination exists. Choose a new path.")
   if (x$kind == "matrix") .abort("Use wb$data(ref) to read a matrix handle and select a subset.")
-  d <- .result_data(ctx, x)
+  d <- if (x$kind == "graph") .edges(ctx, x) else .result_data(ctx, x)
   if (inherits(d, "scwb_ref")) .abort("Only flat results can be exported. Inspect wb$describe(ref).")
   if (x$kind == "cell_vector")
     d <- data.frame(cell_id = names(d), value = unname(d), stringsAsFactors = FALSE)

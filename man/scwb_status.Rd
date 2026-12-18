@@ -21,6 +21,9 @@ exactly one running or unknown session must exist in the root.}
 \value{A data frame of session snapshots. The wait function returns the selected
 session row with a logical \code{timed_out} field.}
 \details{
+The phase column reports executing, validating or checkpointing during a run.
+The last_activity field records the latest phase transition or checkpoint.
+It can remain unchanged throughout training.
 Use \code{scwb_status(path)} from another process during a long calculation.
 With an existing client, \code{wb$status()} and \code{wb$wait(session_id, timeout, poll)}
 observe its workspace root. After observing the expected operation, wait for

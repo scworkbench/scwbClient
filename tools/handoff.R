@@ -41,15 +41,19 @@ if (stage == "continue") {
             grepl("Candidate axis is empty",conditionMessage(err)),wb$summary()$paused)
   wb$resume()
   nn <- knn(space=space,query_cells="all",k=6L,include_query=TRUE)
-  saved <- wb$keep(space, nn$neighbors)
+  plan <- wb$plan_keep(space, nn$neighbors)
+  stopifnot(sum(plan$selected) == 2, any(plan$output == "neighbor_distance" & !plan$selected))
+  saved <- wb$keep(space, nn$neighbors, .include = plan$key[plan$output == "neighbor_distance"])
+  saveRDS(wb$keys(saved), file.path(args[2], "keys.rds"))
   stopifnot(saved$space$run %in% wb$history(saved$neighbors)$parents)
   wb$close()
 }
 if (stage == "read") {
   wb <- scwb_open(path,read_only=TRUE)
-  results <- wb$results()
-  x <- wb$get(results$key[results$output=="space"])
-  y <- wb$get(results$key[results$output=="neighbors"])
+  saved <- wb$reopen(readRDS(file.path(args[2], "keys.rds")))
+  x <- saved$space
+  y <- saved$neighbors
+  stopifnot(saved$neighbor_distance$state == "retained", identical(wb$keys(x), x$key))
   stopifnot(identical(dim(wb$load(x)),c(80L,5L)),nrow(wb$load(y)$table)==480L)
   stopifnot(x$run %in% wb$history(y)$parents)
   print(wb)

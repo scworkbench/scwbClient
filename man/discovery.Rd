@@ -35,8 +35,11 @@ unsuitable even when no required kind is missing.
 input. Use a staged or retained key with \code{wb$get(key)} in this client.
 When there is no key, use the bundle identifier shown.
 
-\code{wb$guide(operation, from = NULL)} prints a call template, counts and
-parameter help. The reference is placed in the matching slot when unique.
+\code{wb$guide(operation, from = NULL, format = c("text", "list"))} prints a call template, counts and
+parameter help by default. Use \code{format = "list"} to retrieve the
+guide silently. The call_text field is printable, call is an R expression,
+and parameters and outputs are named lists. Ambiguous names raise
+scwb_ambiguous_operation with qualified candidates. The reference is placed in the matching slot when unique.
 Replace symbols beginning with choose_ with explicit values. Review defaults
 before running any call. The invisible result contains the call object,
 input tables, interface and optional example metadata. An installed pack
