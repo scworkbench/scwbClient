@@ -16,6 +16,7 @@ cl <- nets$graph_communities(source=g$result,weight_attribute="weight",resolutio
 labels <- nets$communities_to_cells(memberships=cl$memberships,space="latent")
 stopifnot(inherits(try(wb$keys(g$result),silent=TRUE),"try-error"))
 plan <- wb$plan_keep(graph=g$result, groups=labels$clusters)
+stopifnot(nrow(wb$handoff()$staged) == nrow(plan))
 extra <- plan$key[plan$output %in% c("memberships","communities","run_summary")]
 stopifnot(length(extra)==3L, !any(plan$selected[plan$key %in% extra]))
 warned <- FALSE
@@ -30,6 +31,11 @@ keys <- wb$keys(saved)
 wb$close()
 wb <- scwb_open(path,read_only=TRUE)
 x <- wb$reopen(keys)
+h <- wb$handoff(c(keys, "not-a-key"))
+stopifnot(all(head(h$required$status, -1) == "available"),
+          tail(h$required$status, 1) == "missing or unresolved",
+          "neighbors" %in% h$unresolved$output, nrow(h$staged) == 0L,
+          !any(h$unresolved$output %in% c("memberships","communities","run_summary")))
 stopifnot(identical(keys, wb$keys(x)), inherits(try(wb$edges(x$graph, 1L),silent=TRUE),"try-error"))
 f <- tempfile(fileext=".tsv.gz")
 wb$export(x$graph,f)

@@ -139,7 +139,18 @@ wb$close()
 
 The plan covers the current staged session. A warning identifies unselected outputs before publication. Some companions may be retained automatically. Inspect `wb$receipt()` and `wb$results()` to confirm. After reopening the same bundle, use `refs <- wb$reopen(readRDS("map-keys.rds"))` and `wb$data(refs$groups)`. The retained graph remains available as `refs$graph`. Use `wb$edges(refs$graph)` for its ordinary edges with endpoint IDs, direction, weight and distance when recorded.
 
+Before closing, run `wb$handoff()` to review results and decisions. On a
+fresh client run `wb$handoff(readRDS("map-keys.rds"))` to check the required
+keys. Unresolved outputs are history entries. Staged outputs belong to a live
+workspace. For importing sample labels see `scwb_help("metadata")`.
+
 ## Monitor a background job
+
+During long methods and publication the client starts an independent R
+observer. It reports elapsed time to standard error every 30 seconds. Use
+`scwb_open(path, interval = 10)` for shorter intervals or `progress = FALSE`
+for a quiet client. The observer reads session metadata and never connects to
+SQLite. A phase can span many training epochs.
 
 Use `scwb_status("example.bundle")` from another process while the worker is
 running. Inspect `phase`, `elapsed_seconds` and `last_activity` for the latest observed transition. Long calculations can stay in one phase. The monitor reads session metadata without opening the database. If you
@@ -189,7 +200,7 @@ When several results match, choose by the full key and inspect their histories. 
 
 ## Verification
 
-Run `R CMD build .` and then `R CMD check --no-manual scwbClient_0.2.3.tar.gz`. The matrix and plotting tests use BPCells and ggplot2 when available. Additional scripts exercise the installed client with synthetic data.
+Run `R CMD build .` and then `R CMD check --no-manual scwbClient_0.2.4.tar.gz`. The matrix and plotting tests use BPCells and ggplot2 when available. Additional scripts exercise the installed client with synthetic data.
 
 | Script in tools/ | Coverage |
 |---|---|

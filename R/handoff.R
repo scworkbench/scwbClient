@@ -55,3 +55,35 @@
     .abort("Install a scworkbench build exporting wb_art_graph_edges().")
   getExportedValue("scworkbench", "wb_art_graph_edges")(ctx$b, x$id, max_edges)
 }
+
+.handoff <- function(ctx, required) {
+  if (!is.character(required) || anyNA(required) || any(!nzchar(required)))
+    .abort("Supply the saved character keys that the next analyst needs.")
+  info <- .overview(ctx)
+  check <- vapply(required, function(key) {
+    if (!key %in% info$retained$key) return("missing or unresolved")
+    tryCatch({ .reopen(ctx, unname(key)); "available" }, error = conditionMessage)
+  }, character(1), USE.NAMES = FALSE)
+  structure(list(required = data.frame(key = unname(required), status = check),
+    retained = info$retained, unresolved = info$unresolved, staged = info$staged,
+    decisions = info$decisions, sessions = info$sessions,
+    paused = info$paused), class = "scwb_handoff")
+}
+
+print.scwb_handoff <- function(x, ...) {
+  cat(sprintf("Bundle: %d retained, %d unresolved, %d staged in this client, %d decisions\n",
+    nrow(x$retained), nrow(x$unresolved), nrow(x$staged), nrow(x$decisions)))
+  if (nrow(x$required)) print(x$required, row.names = FALSE)
+  if (nrow(x$unresolved)) {
+    cat("Recorded outputs without a reusable binding (review before sharing)\n")
+    print(x$unresolved[, c("operation", "output", "key")], row.names = FALSE)
+  }
+  if (nrow(x$staged)) {
+    cat("Staged results remain in the workspace. Review wb$plan_keep() before closing.\n")
+    print(x$staged[, c("operation", "output")], row.names = FALSE)
+  }
+  if (x$paused) cat("Execution paused. Inspect the checkpoint before continuing.\n")
+  pending <- x$sessions[!x$sessions$state %in% c("promoted", "discarded"), , drop = FALSE]
+  if (nrow(pending)) print(pending[, c("session_id", "state")], row.names = FALSE)
+  invisible(x)
+}

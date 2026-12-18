@@ -53,7 +53,7 @@ run("guide", examples[[n]], demo)
 # A fresh process per task. Read from the installed core by default.
 tasks <- tempfile("task-guides-")
 dir.create(tasks)
-for (name in c("IMPORT_DATA", "CONTINUE_ANALYSIS", "DISCOVERY",
+for (name in c("METADATA_IMPORT", "IMPORT_DATA", "CONTINUE_ANALYSIS", "DISCOVERY",
                "ANALYSIS_WORKFLOW", "RESULTS", "PACK_DEVELOPMENT")) {
   text <- unlist(blocks(file.path(guides, paste0(name, ".md"))))
   stopifnot(length(text) > 0L)

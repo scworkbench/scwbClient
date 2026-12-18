@@ -5,7 +5,9 @@
 \title{Open an existing scworkbench analysis}
 \usage{
 scwb_open(path, packs = character(), workspace_root = NULL,
-          read_only = FALSE, resume = NULL)
+          read_only = FALSE, resume = NULL,
+          progress = getOption("scwbClient.progress", TRUE),
+          interval = getOption("scwbClient.interval", 30))
 }
 \arguments{
   \item{path}{Directory of an existing scworkbench bundle.}
@@ -14,6 +16,9 @@ scwb_open(path, packs = character(), workspace_root = NULL,
   \item{workspace_root}{Directory for durable sessions, outside the bundle.
     Defaults to the bundle path with \code{.sessions} appended.}
   \item{read_only}{Logical. Prevent execution, promotion and resumption.}
+  \item{progress}{Start a separate read-only progress reporter for operations and publication.
+    Set FALSE to disable background reporting.}
+  \item{interval}{Seconds between updates to standard error, at least one.}
   \item{resume}{Optional path of a durable active workspace for this bundle.
     Core validates the source and checkpoint.}
 }
@@ -75,6 +80,10 @@ exact named arguments. Defaults are evaluated by scworkbench.
     Extract a single retained key or a named character vector from a keep result.
     Save with \code{saveRDS(wb$keys(saved), "keys.rds")}. In a fresh client on
     the same bundle use \code{wb$reopen(readRDS("keys.rds"))}.}
+  \item{\code{wb$handoff(required = character())}}{Return and print a review
+    of retained, staged and unresolved outputs, decisions and session states.
+    Provide a vector of required keys to check availability. This checks
+    references only. It does not read every payload or certify the bundle.}
   \item{\code{wb$plan_keep(..., .include = character())}}{
     Preview all staged keys and the selected column without publishing.}
   \item{\code{wb$keep(..., .prefix = NULL, .description = NULL, .include = character(), .warn = TRUE)}}{

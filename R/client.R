@@ -59,6 +59,8 @@
       .abort("Workspace root changed. Reopen with a stable location.")
     ctx$s <- scworkbench::wb_session_create(ctx$b, workspace_root = ctx$root)
   }
+  monitor <- .progress_start(ctx, spec$op_name)
+  on.exit(.progress_stop(monitor), add = TRUE)
   result <- .mutate(ctx, spec$op_name,
     scworkbench::wb_client_run(ctx$s, ctx$b, spec$op_name, inputs = values))
   ctx$s <- result$session
@@ -75,17 +77,20 @@
   if (!is.logical(warn) || length(warn) != 1L || is.na(warn)) .abort("Use TRUE or FALSE for .warn.")
   if (warn && nrow(omitted)) {
     labels <- paste0(omitted$operation, "$", omitted$output)
-    warning(warningCondition(paste0("Unselected staged outputs may remain unresolved: ",
-      paste(unique(labels), collapse = ", "),
-      ". Preview with wb$plan_keep(...) and add staged keys via .include before calling keep()."),
+    message("Before retention: ", nrow(omitted), " unselected outputs (",
+      paste(unique(labels), collapse = ", "), "). Core may retain required companions.")
+    warning(warningCondition(paste0("Unselected staged outputs may remain unresolved. ",
+      "Preview with wb$plan_keep(...) and add staged keys via .include before calling keep()."),
       class = "scwb_unselected_outputs", omitted = omitted, call = NULL))
   }
+  monitor <- .progress_start(ctx, "Retention", publish = TRUE)
+  on.exit(.progress_stop(monitor), add = TRUE)
   rec <- .mutate(ctx, "Retention", scworkbench::wb_client_promote(
     ctx$b, ctx$s, outputs = unname(lapply(refs, .native)),
     name_prefix = prefix, description = description))
   ctx$receipt <- rec$promoted
   ctx$s <- NULL
-  on.exit(.release_view(rec$session))
+  on.exit(.release_view(rec$session), add = TRUE)
   p <- rec$promoted
   if (any(p$status == "error") || !identical(rec$session$durable$state, "promoted"))
     .abort("Inspect wb$receipt() and wb$history() before any further publication.")
@@ -103,6 +108,8 @@
   if (is.null(nm)) nm <- rep("", length(refs))
   bare <- !nzchar(nm)
   nm[bare] <- vapply(refs[bare], function(x) x$output, character(1))
+  if (warn && nrow(omitted))
+    message("Retention finished. Check wb$handoff() for unresolved outputs and wb$receipt() for companions.")
   .outputs(.named(selected, make.unique(nm)))
 }
 
@@ -130,7 +137,13 @@
 }
 
 scwb_open <- function(path, packs = character(), workspace_root = NULL,
-                      read_only = FALSE, resume = NULL) {
+                      read_only = FALSE, resume = NULL,
+                      progress = getOption("scwbClient.progress", TRUE),
+                      interval = getOption("scwbClient.interval", 30)) {
+  if (!is.logical(progress) || length(progress) != 1L || is.na(progress))
+    .abort("Set progress to TRUE or FALSE.")
+  if (!is.numeric(interval) || length(interval) != 1L || !is.finite(interval) || interval < 1)
+    .abort("Set interval to at least one second.")
   if (!.text(path) || !dir.exists(path)) .abort("Supply an existing bundle directory. For a new source, see scwb_help('import').")
   if (!is.logical(read_only) || length(read_only) != 1L || is.na(read_only))
     .abort("read_only must be TRUE or FALSE.")
@@ -141,6 +154,8 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   ctx$pid <- Sys.getpid()
   ctx$owner <- new.env(parent = emptyenv())
   ctx$saved <- new.env(parent = emptyenv())
+  ctx$progress <- progress
+  ctx$interval <- interval
   ctx$read_only <- read_only
   ctx$closed <- ctx$paused <- FALSE
   ctx$b <- scworkbench::wb_open_bundle(ctx$path, read_only = read_only)
@@ -177,6 +192,7 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$staged <- function() .index(ctx, TRUE)
   wb$results <- function() .index(ctx, FALSE)
   wb$get <- function(key) .get_ref(ctx, key)
+  wb$handoff <- function(required = character()) .handoff(ctx, required)
   wb$keys <- function(refs) .keys(ctx, refs)
   wb$reopen <- function(keys) .reopen(ctx, keys)
   wb$edges <- function(ref, max_edges = 1000000L) .edges(ctx, ref, max_edges)
