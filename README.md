@@ -31,14 +31,14 @@ map <- rep_ops$umap_fit(space = fit$space, dims = 1:5,
 wb$staged()
 saved <- wb$keep(pca = fit$space, map = map$space_2d)
 wb$receipt()
-wb$close()
+map_key <- saved$map$key
 ```
 
 Use exact argument and output names. Each operation returns references. Use `wb$load()` for explicit data access. Core evaluates omitted defaults and validates the operation. Input suggestions match declared types only. They cannot establish that a method is scientifically appropriate.
 
 ## Find a next step and inspect the map
 
-Run these calls before closing the client in the preceding example. Use the same functions on reopened references. Install ggplot2 for plotting and BPCells for matrix-backed overlays.
+Continue with the open client from the preceding example. Use the same functions on reopened references. Install ggplot2 for plotting and BPCells for matrix-backed overlays.
 
 ```r
 wb$suggest(saved$pca)
@@ -66,6 +66,16 @@ wb$dotplot("rna", genes, group_by = clusters$clusters)
 The feature panels use a shared color scale. Dot area shows the percentage of measured cells above zero. Color shows the mean on the stored scale, including measured zeros. No normalization is applied at plot time. Missing values are excluded from those calculations. Inspect `p$data` for the plotted data. These are editable ggplot objects. Save or register figures explicitly if they belong in the permanent record.
 
 For within-population kNN in scwbRepresentation 0.1.2, setting `include_query = FALSE` excludes the entire query group from the candidate pool. For self-exclusion only, specify both cell populations explicitly, include the query group, request one extra neighbor, remove self matches by cell ID and truncate to the requested count. Check that the selected cells have coordinates.
+
+Keep the clustering behind the figure if you intend to use it later.
+Closing an unfinished session leaves its checkpoint in the workspace.
+For a handoff, record the map and cluster keys and the reason for choosing them.
+
+```r
+labels <- wb$keep(groups = clusters$clusters)
+print(c(map = map_key, groups = labels$groups$key))
+wb$close()
+```
 
 ## Continue in another R process
 
@@ -99,10 +109,11 @@ When several results match, choose by the full key and inspect their histories. 
 
 ## Verification
 
-Run `R CMD build .` and then `R CMD check --no-manual scwbClient_0.2.0.tar.gz`. The matrix and plotting tests use BPCells and ggplot2 when available. Additional scripts exercise the installed client with synthetic data.
+Run `R CMD build .` and then `R CMD check --no-manual scwbClient_0.2.1.tar.gz`. The matrix and plotting tests use BPCells and ggplot2 when available. Additional scripts exercise the installed client with synthetic data.
 
 | Script in tools/ | Coverage |
 |---|---|
+| onboarding.R | Runs both onboarding tutorials, the operator inspection example and this README in fresh R processes. Pass a core onboarding directory to test a source checkout. |
 | integration.R | Normalization, PCA, UMAP, selective retention, kNN and reopening |
 | handoff.R | Three independent R processes, failed execution, recovery and read-only handoff |
 | branches.R | Alternative fits, invalid references, duplicate selectors and exact output names |
@@ -115,14 +126,16 @@ The first release targets the R interface. Core remains responsible for import, 
 
 ### Inspecting an operation before running it
 
-With scwbStatistics activated, inspect the required matrix, group definitions
+Open a client with scwbStatistics activated to inspect the required matrix, group definitions
 and the returned differential expression table. The pack's example adds both
 groups to the call template even when the underlying interface permits NULL.
 
 ```r
+wb <- scwbClient::scwb_open("example.bundle", packs = "scwbStatistics", read_only = TRUE)
 g <- wb$guide("scwbstatistics::de_wilcox")
 g$call
 if (!is.null(g$example)) cat(readLines(g$example$path), sep = "\n")
+wb$close()
 ```
 
 The example is a standalone R script using a temporary bundle. Review it
