@@ -21,12 +21,20 @@ print(wb$search("peakvi"))
 fit <- wb$ops$scwblatent$peakvi_fit(matrix="ref",n_latent=5L,n_layers=1L,n_hidden=16L,
                          max_epochs=2L,seed=311L,use_gpu=gpu,chunk_size=32L)
 print(fit)
+summary_table <- wb$data(fit$fit_summary)
+stopifnot(is.data.frame(summary_table),identical(summary_table,wb$load(fit$fit_summary)$table),
+          identical(wb$data(fit$model),fit$model),
+          identical(wb$preview(fit$model),wb$describe(fit$model)))
+out <- tempfile(fileext=".tsv")
+wb$export(fit$fit_summary,out)
+stopifnot(read.delim(out)$completed_epochs==2L)
 saved <- wb$keep(fit$space, fit$model, fit$fit_summary)
 print(saved)
 wb$close()
 wb <- scwb_open(path)
 z <- wb$load(wb$get(saved$space$key))
 stats <- wb$load(wb$get(saved$fit_summary$key))$table
+stopifnot(identical(stats,wb$data(wb$get(saved$fit_summary$key))),identical(stats,summary_table))
 print(stats[,intersect(names(stats),c("n_cells","n_features","completed_epochs","model_device","training_device_type","observed_latent_device","gpu_name"))])
 stopifnot(identical(dim(z),c(80L,5L)),all(is.finite(z)),stats$completed_epochs==2L,
           stats$training_device_type==if(gpu)"cuda" else "cpu")

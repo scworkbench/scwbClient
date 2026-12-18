@@ -1,0 +1,29 @@
+library(scwbClient)
+path <- tempfile("result-data")
+b <- scworkbench::wb_init_bundle(path)
+ids <- paste0("cell", 1:20)
+values <- rep(c("control", "treatment"), 10L)
+invisible(scworkbench::wb_define_cells(b, ids, metadata = data.frame(cell_id = ids, group = values)))
+scworkbench::wb_close_bundle(b)
+
+wb <- scwb_open(path)
+out <- wb$ops$core$metadata_cell_vector(source_column = "group", vector_name = "condition")
+expected <- stats::setNames(values, ids)
+stopifnot(identical(wb$data(out$vector), expected),
+          identical(wb$preview(out$vector, 2), expected[1:2]),
+          identical(wb$describe(out$vector)$state, "staged"),
+          inherits(wb$load(out$vector), "wb_primitive"))
+saved <- wb$keep(condition = out$vector)
+stopifnot(identical(wb$data(out$vector), expected),
+          identical(wb$describe(saved$condition)$state, "retained"))
+wb$close()
+
+wb <- scwb_open(path, read_only = TRUE)
+ref <- wb$get(saved$condition$key)
+stopifnot(identical(wb$data(ref), expected))
+file <- tempfile(fileext = ".csv.gz")
+wb$export(ref, file)
+tab <- read.csv(file)
+stopifnot(identical(tab$cell_id, ids), identical(tab$value, values),
+          inherits(try(wb$export(ref, file), silent = TRUE), "try-error"))
+wb$close()

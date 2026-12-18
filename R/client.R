@@ -165,6 +165,10 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$get <- function(key) .get_ref(ctx, key)
   wb$history <- function(ref = NULL) .history(ctx, ref)
   wb$load <- function(ref) .load(ctx, ref)
+  wb$data <- function(ref) .result_data(ctx, ref)
+  wb$describe <- function(ref) .describe_result(ctx, ref)
+  wb$preview <- function(ref, n = 6L) .preview_result(ctx, ref, n)
+  wb$export <- function(ref, path) .export_result(ctx, ref, path)
   wb$keep <- function(..., .prefix = NULL, .description = NULL)
     .keep(ctx, list(...), .prefix, .description)
   wb$receipt <- function() { .open(ctx); ctx$receipt }

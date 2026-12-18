@@ -1,9 +1,9 @@
 # Keys are scoped to one open bundle. The owner token contains no bundle handle.
 .key <- function(scope, run, output) paste(scope, run, output, sep = "/")
 
-.ref <- function(ctx, scope, run, output, kind, state, storage = "run", id = NA_character_) {
+.ref <- function(ctx, scope, run, output, kind, state, operation, storage = "run", id = NA_character_) {
   x <- list2env(list(owner = ctx$owner, scope = scope, run = run, output = output,
-                     kind = kind, state = state, storage = storage, id = id,
+                     kind = kind, state = state, operation = operation, storage = storage, id = id,
                      key = .key(scope, run, output)), parent = emptyenv())
   class(x) <- "scwb_ref"
   lockEnvironment(x, bindings = TRUE)
@@ -12,6 +12,8 @@
 
 print.scwb_ref <- function(x, ...) {
   cat("<", x$kind, "> ", x$state, "  ", x$key, "\n", sep = "")
+  if (x$state == "unresolved") cat("  Inspect wb$history(ref)\n")
+  else cat("  ", .result_format(x$kind), "  wb$data(ref)\n", sep = "")
   invisible(x)
 }
 
@@ -27,8 +29,9 @@ print.scwb_ref <- function(x, ...) {
 
 print.scwb_outputs <- function(x, ...) {
   for (n in names(x)) {
-    cat("$", n, " ", sep = "")
-    print(x[[n]])
+    ref <- x[[n]]
+    cat("$", n, "  ", .result_format(ref$kind), "  ", ref$state, "  ", ref$key, "\n", sep = "")
+    cat("  wb$data(result[[", encodeString(n, quote = '"'), "]])\n", sep = "")
   }
   invisible(x)
 }
@@ -36,7 +39,7 @@ print.scwb_outputs <- function(x, ...) {
 .staged <- function(ctx, run) {
   nm <- names(run$outputs)
   .outputs(.named(lapply(nm, function(n)
-    .ref(ctx, ctx$s$session_id, run$run_id, n, run$outputs[[n]]$kind, "staged")), nm))
+    .ref(ctx, ctx$s$session_id, run$run_id, n, run$outputs[[n]]$kind, "staged", run$op_name)), nm))
 }
 
 # A retained output can have several bindings. An artifact ID takes priority.
@@ -56,10 +59,10 @@ print.scwb_outputs <- function(x, ...) {
       ids <- unique(links$entity_id[which(links$direction == "output" &
                   links$binding_name == n & links$entity_kind == storage)])
       if (storage == "unknown" || !.text(ids))
-        return(.ref(ctx, snapshot, run, n, kind, "unresolved", "unknown"))
+        return(.ref(ctx, snapshot, run, n, kind, "unresolved", details$run$op_name, "unknown"))
       id <- ids
     }
-    .ref(ctx, snapshot, run, n, kind, "retained", storage, id)
+    .ref(ctx, snapshot, run, n, kind, "retained", details$run$op_name, storage, id)
   }), d$output_name)
 }
 
@@ -135,8 +138,9 @@ print.scwb_outputs <- function(x, ...) {
   x
 }
 
-.load <- function(ctx, ref) {
-  x <- .resolve(ctx, ref)
+.load <- function(ctx, ref) .load_resolved(ctx, .resolve(ctx, ref))
+
+.load_resolved <- function(ctx, x) {
   switch(x$storage,
     space = scworkbench::wb_space(ctx$b, x$id),
     matrix = scworkbench::wb_matrix(ctx$b, x$id),

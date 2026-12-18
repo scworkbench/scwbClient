@@ -64,6 +64,7 @@ exact named arguments. Defaults are evaluated by scworkbench.
   \item{\code{wb$results()}}{List recorded outputs by snapshot, run and
     output. Unresolved rows are available for history inspection only.}
   \item{\code{wb$get(key)}}{Resolve one exact staged or retained key.}
+  \item{\code{wb$data(ref)}}{Retrieve the scientific value. See \code{\link{result_data}} for previews and file export.}
   \item{\code{wb$load(ref)}}{Load a staged primitive, retained artifact
     primitive, retained matrix handle or retained space. A retained 2D
     space is a data frame with cell identifiers and coordinates. Higher
