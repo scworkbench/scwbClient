@@ -131,11 +131,7 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   if (read_only && !is.null(resume)) .abort("Cannot resume in read-only mode.")
   ctx <- new.env(parent = emptyenv())
   ctx$path <- normalizePath(path, mustWork = TRUE)
-  if (is.null(workspace_root)) workspace_root <- paste0(ctx$path, ".sessions")
-  if (!.text(workspace_root)) .abort("Supply a workspace directory.")
-  ctx$root <- .workspace_path(workspace_root)
-  if (identical(ctx$path, ctx$root) || startsWith(ctx$root, paste0(ctx$path, "/")))
-    .abort("Choose a workspace root outside the bundle.")
+  ctx$root <- .monitor_root(ctx$path, workspace_root)
   ctx$pid <- Sys.getpid()
   ctx$owner <- new.env(parent = emptyenv())
   ctx$saved <- new.env(parent = emptyenv())
@@ -147,7 +143,9 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb <- new.env(parent = emptyenv())
   class(wb) <- "scwb_client"
   wb$refresh <- function(packs = character()) .refresh(ctx, wb, packs)
-  wb$search <- function(query = "") .search(ctx, query)
+  wb$search <- function(query = "", ...) .search(ctx, query, list(...))
+  wb$method <- function(operation, format = c("text", "list"))
+    .method(.find_op(ctx, operation), match.arg(format))
   wb$help <- function(operation) .help_op(.find_op(ctx, operation), ctx$examples)
   wb$inputs <- function(operation) .inputs(ctx, .find_op(ctx, operation))
   wb$suggest <- function(from = NULL, query = "", limit = 10L) .suggest(ctx, from, query, limit)
@@ -155,6 +153,11 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$plot <- function(space, ...) .map_plot(ctx, space, ...)
   wb$dotplot <- function(matrix, features, group_by, ...) .dot_plot(ctx, matrix, features, group_by, ...)
   wb$summary <- function() .summary(ctx)
+  wb$status <- function() { .open(ctx); scwb_status(ctx$path, ctx$root) }
+  wb$wait <- function(session_id = NULL, timeout = 60, poll = 1) {
+    .open(ctx)
+    scwb_wait(ctx$path, session_id, timeout, poll, ctx$root)
+  }
   wb$sessions <- function() { .open(ctx); scworkbench::wb_session_list(ctx$root) }
   wb$resume <- function(workspace = NULL) .resume(ctx, workspace)
   wb$staged <- function() .index(ctx, TRUE)

@@ -95,7 +95,7 @@
   ctx$specs[[hits]]
 }
 
-.search <- function(ctx, query) {
+.search <- function(ctx, query, filters = list()) {
   .check_catalog(ctx)
   if (!is.character(query) || length(query) != 1L || is.na(query)) .abort("Supply one search string.")
   ids <- names(ctx$specs)
@@ -103,6 +103,13 @@
   scores <- vapply(ctx$specs, .score, numeric(1), query = query)
   hits <- order(-scores, ids)
   hits <- hits[scores[hits] > 0]
+  if (length(filters)) {
+    if (is.null(names(filters)) || any(!nzchar(names(filters))) || anyDuplicated(names(filters)) ||
+        !all(vapply(filters, .text, logical(1))))
+      .abort("Supply unique named capabilities with one nonempty string each.")
+    hits <- hits[vapply(ctx$specs[hits], .capable, logical(1), filters = filters)]
+    if (!length(hits)) message("No matching operation declares all requested capabilities in the active catalog.")
+  }
   data.frame(operation = ids[hits], title = unname(title[hits]), row.names = NULL)
 }
 
@@ -134,10 +141,43 @@
     detail <- if (.text(out$description)) paste0(" ", out$description) else ""
     cat("  $", nm, " (", out$primitive_kind, ", ", out$durability_role, ")", detail, "\n", sep = "")
   }
+  if (!is.null(spec[["method"]]))
+    cat('Method details   wb$method("', spec$op_name, '")\n', sep = "")
   if (!is.null(example)) {
     if (length(example$arguments))
       cat("Choices in the example   ", paste(example$arguments, collapse = ", "), "\n", sep = "")
     cat("Example file   ", example$path, "\n", sep = "")
   }
   invisible(spec)
+}
+
+# Use declarations from the activated pack only. A compatible input type does
+# not imply the same statistic, transformation or graph construction.
+.method <- function(spec, format) {
+  m <- spec[["method"]]
+  if (is.null(m)) {
+    if (format == "list") return(NULL)
+    cat("No method declaration for ", spec$op_name, ". See wb$help() for the interface.\n", sep = "")
+    return(invisible(NULL))
+  }
+  defaults <- Filter(function(p) "default" %in% names(p), spec$params)
+  m$defaults <- .named(lapply(defaults, function(p) p$default),
+                       vapply(defaults, function(p) p$name, character(1)))
+  if (format == "list") return(m)
+  cat(spec$op_name, "\n", sep = "")
+  for (field in names(m)) {
+    value <- m[[field]]
+    if (!length(value)) next
+    if (field %in% c("capabilities", "defaults")) {
+      entries <- vapply(value, function(x) paste(deparse(x), collapse = " "), character(1))
+      value <- paste(names(value), entries, sep = "=", collapse = ", ")
+    }
+    cat(sprintf("  %-16s %s\n", field, value))
+  }
+  invisible(m)
+}
+
+.capable <- function(spec, filters) {
+  caps <- spec[["method"]][["capabilities"]]
+  all(vapply(names(filters), function(key) identical(caps[[key]], filters[[key]]), logical(1)))
 }

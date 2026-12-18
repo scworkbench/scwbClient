@@ -34,7 +34,9 @@ exact named arguments. Defaults are evaluated by scworkbench.
 \section{Discovery and execution}{
 \describe{
   \item{\code{wb$summary()}}{Bundle, pack and current workspace information.}
-  \item{\code{wb$search(query = "")}}{Search operation names, titles and descriptions.}
+  \item{\code{wb$search(query = "", ...)}}{Search operation names, titles and descriptions. Extra named strings require exact capability matches.}
+  \item{\code{wb$method(operation, format = "text")}}{Print declared scientific assumptions, algorithm, definitions, limitations, capabilities, example and defaults. Use \code{format = "list"} to retrieve the record or \code{NULL} for undeclared methods.}
+  \item{\code{wb$status()}, \code{wb$wait()}}{Observe operations as in \code{\link{scwb_status}}.}
   \item{\code{wb$inputs(operation)}}{Return possible inputs by declared kind.
     Use a key with \code{wb$get()} or an imported matrix or space ID directly.
     Type matching alone does not guarantee scientific or lifecycle compatibility.}

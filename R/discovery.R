@@ -63,7 +63,7 @@
   }
   op <- sub("^.*::", "", x$op_name)
   high <- .words(c(op, x$title, x$intent))
-  low <- .words(c(x$op_name, x$description, names(x$inputs), names(x$produces),
+  low <- .words(c(x$op_name, x$description, x[["method"]][["purpose"]], names(x$inputs), names(x$produces),
                   vapply(x$params, function(p) p$name, character(1))))
   hits <- vapply(terms, function(w) {
     if (w == "accessibility" && any(startsWith(c(high,low), "peak"))) return(2)
