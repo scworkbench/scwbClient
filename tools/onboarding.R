@@ -62,6 +62,6 @@ for (name in c("IMPORT_DATA", "CONTINUE_ANALYSIS", "DISCOVERY",
 stopifnot(file.size(file.path(tasks, "pca-coordinates.tsv")) > 0)
 run("leave_checkpoint", c(
   'wb <- scwbClient::scwb_open("example.bundle", packs = "scwbRepresentation")',
-  'fit <- wb$ops$scwbrepresentation$pca_fit(matrix="logrna", n_components=4L, seed=2L)',
+  'fit <- wb$ops$scwbrepresentation$pca_fit(matrix="logrna", n_components=4L, seed=2L, space_id_out="checkpoint_pca")',
   'wb$close()'), tasks)
 run("recover", unlist(blocks(file.path(guides, "SESSION_RECOVERY.md"))), tasks)
