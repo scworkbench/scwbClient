@@ -208,10 +208,11 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
     .keep(ctx, list(...), .prefix, .description, .include, .warn)
   wb$decide <- function(title, rationale, evidence, decided_by, alternatives = NULL,
                         uncertainty = NULL, recorded_by = decided_by, decided_at = NULL,
-                        correction_of = NULL)
+                        correction_of = NULL, supersedes = NULL)
     .decide(ctx, title, rationale, evidence, decided_by, alternatives, uncertainty,
-            recorded_by, decided_at, correction_of)
-  wb$decisions <- function(for_result = NULL) .decisions(ctx, for_result)
+            recorded_by, decided_at, correction_of, supersedes)
+  wb$decisions <- function(for_result = NULL, include_history = FALSE)
+    .decisions(ctx, for_result, include_history)
   wb$decision <- function(capsule_id) .decision(ctx, capsule_id)
   wb$receipt <- function() { .open(ctx); ctx$receipt }
   wb$close <- function() .close(ctx)

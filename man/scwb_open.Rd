@@ -107,7 +107,7 @@ exact named arguments. Defaults are evaluated by scworkbench.
   \item{\code{wb$history(ref = NULL)}}{Run history or provenance of one reference.}
   \item{\code{wb$decide(title, rationale, evidence, decided_by, ...)}}{Register
     an immutable decision capsule after retention. See \link{decisions}.}
-  \item{\code{wb$decisions(for_result = NULL)}}{List all decisions or filter by retained result.}
+  \item{\code{wb$decisions(for_result = NULL, include_history = FALSE)}}{List current decisions, include history or filter by retained result.}
   \item{\code{wb$decision(capsule_id)}}{Read a decision with its report and evidence bindings.}
   \item{\code{wb$close()}}{Close this client. Does not publish or discard work.}
 }

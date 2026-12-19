@@ -55,9 +55,23 @@ choice <- wb$decide(
 print(choice$capsule_id)
 ```
 
-Use a new capsule for a later decision. To correct a mistaken statement,
-supply a unique title and `correction_of = choice$capsule_id`. The earlier
-record stays readable. See `help("decisions", package = "scwbClient")`.
+When evidence changes, inspect `wb$decisions(old_result)` and revise each
+affected judgment explicitly. Supply the entire evidence list for the new
+decision. The title may stay the same.
+
+```r
+old <- wb$decision(choice$capsule_id)
+revision <- wb$decide(old$title, "Use the corrected display with the same PCA.",
+  list(pca = saved$pca, display = updated_map), "Tutorial analyst",
+  supersedes = old$capsule_id)
+stopifnot(revision$capsule_id %in% wb$decisions(updated_map)$capsule_id)
+print(wb$decisions(include_history = TRUE))
+```
+
+Current decisions appear in `wb$decisions()` and `wb$handoff()`. Historical
+IDs still open their original reports and bindings. Review a stale ID before
+retrying. A separate note with a unique title and `correction_of` leaves
+both notes current. See `help("decisions", package = "scwbClient")`.
 
 ## Read a result
 

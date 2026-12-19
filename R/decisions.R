@@ -8,8 +8,26 @@
 .decision_rows <- function(ctx) {
   .open(ctx)
   rows <- scworkbench::wb_capsules(ctx$b)
-  rows[which(rows$family_hint == "decision_note"), , drop = FALSE]
+  rows <- rows[which(rows$family_hint == "decision_note"), , drop = FALSE]
+  if (!"supersedes" %in% names(rows)) {
+    # Older cores cannot distinguish historical decisions.
+    if (nrow(rows) && any(vapply(rows$capsule_id, function(id)
+      "supersedes" %in% scworkbench::wb_capsule(ctx$b, id)$relationships$relationship_type,
+      logical(1)))) .abort("Update scworkbench to read superseded decisions.")
+    rows$supersedes <- rows$superseded_by <- rep(NA_character_, nrow(rows))
+  }
+  rows$status <- ifelse(is.na(rows$superseded_by), "current", "superseded")
+  rows$title <- rows$name
+  # Only remove the exact registry suffix for the recorded predecessor.
+  for (i in which(!is.na(rows$supersedes))) {
+    suffix <- .revision_suffix(rows$supersedes[i])
+    if (endsWith(rows$name[i], suffix))
+      rows$title[i] <- substr(rows$name[i], 1L, nchar(rows$name[i]) - nchar(suffix))
+  }
+  rows
 }
+
+.revision_suffix <- function(id) paste0(" [revision of ", id, "]")
 
 .decision_ref <- function(ctx, x) {
   if (.text(x)) x <- .get_ref(ctx, x)
@@ -19,8 +37,11 @@
   ref
 }
 
-.decisions <- function(ctx, for_result = NULL) {
+.decisions <- function(ctx, for_result = NULL, include_history = FALSE) {
+  if (!isTRUE(include_history) && !isFALSE(include_history))
+    .abort("include_history must be TRUE or FALSE.")
   rows <- .decision_rows(ctx)
+  if (!include_history) rows <- rows[is.na(rows$superseded_by), , drop = FALSE]
   if (!is.null(for_result)) {
     ref <- .decision_ref(ctx, for_result)
     rows <- rows[vapply(rows$capsule_id, function(id) {
@@ -29,8 +50,8 @@
       any(inputs$entity_kind %in% kinds & inputs$entity_id == ref$id)
     }, logical(1)), , drop = FALSE]
   }
-  data.frame(capsule_id = rows$capsule_id, title = rows$name,
-             registered_at = rows$registered_at, stringsAsFactors = FALSE)
+  rownames(rows) <- NULL
+  rows[c("capsule_id", "title", "registered_at", "status", "supersedes", "superseded_by")]
 }
 
 .decision_id <- function(ctx, id) {
@@ -42,6 +63,10 @@
 
 .decision <- function(ctx, id) {
   cap <- scworkbench::wb_capsule(ctx$b, .decision_id(ctx, id))
+  rows <- .decision_rows(ctx)
+  i <- match(id, rows$capsule_id)
+  for (field in c("title", "status", "supersedes", "superseded_by"))
+    cap[[field]] <- rows[[field]][i]
   out <- cap$outputs
   reports <- which(out$role == "report" & out$media_type %in% c("text/markdown", "text/plain"))
   cap$reports <- .named(lapply(out$output_name[reports], function(name) {
@@ -52,7 +77,7 @@
 }
 
 .decide <- function(ctx, title, rationale, evidence, decided_by, alternatives,
-                    uncertainty, recorded_by, decided_at, correction_of) {
+                    uncertainty, recorded_by, decided_at, correction_of, supersedes) {
   .writable(ctx)
   .check_catalog(ctx)
   if (!is.null(ctx$s))
@@ -79,6 +104,23 @@
   names(refs) <- make.unique(labels)
   inputs <- lapply(refs, function(x) scworkbench::wb_ref_entity(x$storage, x$id))
   links <- list()
+  registry_name <- title
+  current <- .decisions(ctx)
+  if (!is.null(supersedes)) {
+    if (!is.null(correction_of)) .abort("Choose either supersedes or correction_of.")
+    if (!"supersedes" %in% names(scworkbench::wb_capsules(ctx$b)))
+      .abort("Update scworkbench to support decision supersession.")
+    supersedes <- .decision_id(ctx, supersedes)
+    if (!supersedes %in% current$capsule_id)
+      .abort("Decision already superseded. Review wb$decisions() before revising.")
+    registry_name <- paste0(title, .revision_suffix(supersedes))
+    fields$supersedes <- supersedes
+    links <- list(list(type = "supersedes", capsule_id = supersedes))
+  }
+  conflict <- current$capsule_id[current$title == title]
+  if (length(setdiff(conflict, supersedes)))
+    .abort("Decision already exists. Review wb$decision(\"", conflict[1L],
+           "\"). To replace it, supply all evidence and supersedes = \"", conflict[1L], "\".")
   if (!is.null(correction_of)) {
     fields$correction_of <- .decision_id(ctx, correction_of)
     links <- list(list(type = "correction_of", capsule_id = fields$correction_of))
@@ -87,6 +129,7 @@
   lines <- c(paste("#", title), "", rationale, "", paste("Decided by", decided_by),
     paste("Recorded by", recorded_by),
     if (!is.null(decided_at)) paste("Decision date", fields$decided_at),
+    if (!is.null(supersedes)) paste("Supersedes", supersedes),
     if (!is.null(correction_of)) paste("Corrects", fields$correction_of),
     if (!is.null(alternatives)) c("", "## Alternatives", fields$alternatives),
     if (!is.null(uncertainty)) c("", "## Uncertainty", fields$uncertainty),
@@ -107,7 +150,7 @@
     reviewed_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
     candidate_op_names = intersect(unique(vapply(refs, function(x) x$operation, "")), ops),
     decision = "retain_as_capsule")
-  scworkbench::wb_capsule_register(ctx$b, name = title, description = rationale,
+  scworkbench::wb_capsule_register(ctx$b, name = registry_name, description = rationale,
     inputs = inputs, script = script, outputs = list(decision = list(path = report,
       role = "report", media_type = "text/markdown")), parameters = fields,
     created_by = recorded_by, purpose = "dataset_specific_reporting",

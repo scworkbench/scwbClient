@@ -60,6 +60,8 @@ stopifnot(wb_bundle_validation_report(path,"recipient")$ok)
 wb <- scwb_open(path, packs=c("scwbRepresentation","scwbNetworks"))
 space <- wb$get(s$space$key)
 guide <- readLines(system.file("onboarding","RECIPES.md",package="scworkbench"))
+# The example exports an edge table. Isolate it from previous invocations.
+original_dir <- setwd(tempdir())
 starts <- grep("^```r$",guide)
 ends <- grep("^```$",guide)
 for (i in starts) {
@@ -67,7 +69,27 @@ for (i in starts) {
   if (any(grepl("graph_from_neighbors|wb\\$decide",lines)))
     eval(parse(text=lines))
 }
+setwd(original_dir)
 stopifnot(nrow(wb$decisions(saved$graph))==1L,
   identical(wb$decisions(saved$groups),wb$decisions(saved$graph)))
+title <- "Use five dimensions"
+reject(wb$decide(title,"test",space,"A"),id)
+reject(wb$decide(title,"test",space,"A",correction_of=id,supersedes=id),"either")
+rev <- wb$decide(title,"Updated evidence",space,"A",supersedes=id)
+reject(wb$decide(title,"test",space,"A",supersedes=id),"already superseded")
+reject(wb$decide(title,"test",space,"A"),rev$capsule_id)
+latest <- wb$decide(title,"Second revision",space,"B",supersedes=rev$capsule_id)
+stopifnot(!nrow(wb$decisions(s$loadings$key)),
+          identical(wb$decisions(s$loadings$key,include_history=TRUE)$capsule_id,id),
+          identical(wb$handoff()$decisions,wb$decisions()),
+          wb$decision(id)$superseded_by==rev$capsule_id,
+          wb$decision(rev$capsule_id)$superseded_by==latest$capsule_id,
+          wb$decision(latest$capsule_id)$title==title,
+          wb$decision(second$capsule_id)$status=="current",
+          identical(wb$decision(id)$inputs,full$inputs))
 wb$close()
+b <- wb_open_bundle(path)
+stopifnot(wb_finalize_recipient_bundle(b)$ready)
+wb_close_bundle(b)
+stopifnot(wb_bundle_validation_report(path,"recipient")$ok)
 cat("PASS decision capsules, evidence retrieval, corrections and recipient validation\n")
