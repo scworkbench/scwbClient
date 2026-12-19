@@ -66,13 +66,18 @@
   }, character(1), USE.NAMES = FALSE)
   structure(list(required = data.frame(key = unname(required), status = check),
     retained = info$retained, unresolved = info$unresolved, staged = info$staged,
-    decisions = info$decisions, sessions = info$sessions,
+    decisions = info$decisions, decision_reviews = .review_advisory(ctx), sessions = info$sessions,
     paused = info$paused), class = "scwb_handoff")
 }
 
 print.scwb_handoff <- function(x, ...) {
   cat(sprintf("Bundle: %d retained, %d unresolved, %d staged in this client, %d decisions\n",
     nrow(x$retained), nrow(x$unresolved), nrow(x$staged), nrow(x$decisions)))
+  if (is.null(x$decision_reviews)) cat("Decision review unavailable. Check wb$review_decisions().\n")
+  else if (nrow(x$decision_reviews)) {
+    cat("Possible changes to decision evidence. Review with wb$review_decisions().\n")
+    print(x$decision_reviews, row.names = FALSE)
+  }
   if (nrow(x$required)) print(x$required, row.names = FALSE)
   if (nrow(x$unresolved)) {
     cat("Recorded outputs without a reusable binding (review before sharing)\n")

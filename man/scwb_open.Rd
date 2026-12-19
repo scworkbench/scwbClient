@@ -108,6 +108,8 @@ exact named arguments. Defaults are evaluated by scworkbench.
   \item{\code{wb$decide(title, rationale, evidence, decided_by, ...)}}{Register
     an immutable decision capsule after retention. See \link{decisions}.}
   \item{\code{wb$decisions(for_result = NULL, include_history = FALSE)}}{List current decisions, include history or filter by retained result.}
+  \item{\code{wb$review_decisions()}}{List candidate evidence changes before handoff.}
+  \item{\code{wb$resolve_decision(review, action, reason, decided_by, rationale = NULL)}}{Record the review of one candidate. See \link{decisions}.}
   \item{\code{wb$decision(capsule_id)}}{Read a decision with its report and evidence bindings.}
   \item{\code{wb$close()}}{Close this client. Does not publish or discard work.}
 }

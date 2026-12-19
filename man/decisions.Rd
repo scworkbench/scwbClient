@@ -1,5 +1,7 @@
 \name{decisions}
 \alias{decisions}
+\alias{review_decisions}
+\alias{resolve_decision}
 \alias{decide}
 \alias{decision}
 \title{Record and inspect scientific decisions in a bundle}
@@ -36,6 +38,22 @@ and does not include downstream or upstream results.
 \code{wb$decision(capsule_id)} returns the public capsule record with
 \code{inputs}, \code{relationships} and verified plain-text and Markdown
 \code{reports}. Read a client-created report with \code{$reports$decision}.
+\code{wb$review_decisions()} returns pending rows for later retained outputs
+with the same operation, output, primitive and nonempty set of named input
+entities. Parameters may differ. Times are compared to second precision.
+Inspect indirect evidence and changes in upstream inputs separately.
+\code{wb$handoff()$decision_reviews} reports pending rows, or NULL if the
+check is unavailable. The advisory after retention respects \code{.warn}.
+
+\code{wb$resolve_decision(review, action, reason, decided_by, rationale = NULL)}
+takes one pending row and returns a registered capsule. Use \code{"preserve"}
+to document a separate branch with both bindings and leave the decision current.
+Read these records via \code{wb$decision(id)$preserved_branches}.
+Use \code{"reaffirm"} to retain the rationale or \code{"revise"} with a new
+rationale. Both replace the selected binding in a superseding decision and
+carry over all other evidence, alternatives and uncertainty. Refresh pending
+rows after each action. Use \code{wb$decide()} for a full rewrite.
+
 Reading never runs the saved script. Both lookup methods support read-only clients.
 }
 \seealso{\code{\link{scwb_open}}, \code{\link[scworkbench]{wb_capsule_register}}}

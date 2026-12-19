@@ -110,6 +110,7 @@
   nm[bare] <- vapply(refs[bare], function(x) x$output, character(1))
   if (warn && nrow(omitted))
     message("Retention finished. Check wb$handoff() for unresolved outputs and wb$receipt() for companions.")
+  if (warn) .review_advisory(ctx, rec$provenance_snapshot_id)
   .outputs(.named(selected, make.unique(nm)))
 }
 
@@ -213,6 +214,9 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
             recorded_by, decided_at, correction_of, supersedes)
   wb$decisions <- function(for_result = NULL, include_history = FALSE)
     .decisions(ctx, for_result, include_history)
+  wb$review_decisions <- function() .review_decisions(ctx)
+  wb$resolve_decision <- function(review, action, reason, decided_by, rationale = NULL)
+    .resolve_decision(ctx, review, action, reason, decided_by, rationale)
   wb$decision <- function(capsule_id) .decision(ctx, capsule_id)
   wb$receipt <- function() { .open(ctx); ctx$receipt }
   wb$close <- function() .close(ctx)

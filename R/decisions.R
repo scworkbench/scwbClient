@@ -67,6 +67,14 @@
   i <- match(id, rows$capsule_id)
   for (field in c("title", "status", "supersedes", "superseded_by"))
     cap[[field]] <- rows[[field]][i]
+  all <- scworkbench::wb_capsules(ctx$b)
+  reviews <- all$capsule_id[which(all$family_hint == "decision_review")]
+  cap$preserved_branches <- Filter(Negate(is.null), lapply(reviews, function(key) {
+    record <- scworkbench::wb_capsule(ctx$b, key)
+    links <- record$relationships
+    if (any(links$relationship_type == "preserves" & links$related_capsule_id == id))
+      record
+  }))
   out <- cap$outputs
   reports <- which(out$role == "report" & out$media_type %in% c("text/markdown", "text/plain"))
   cap$reports <- .named(lapply(out$output_name[reports], function(name) {
@@ -77,7 +85,7 @@
 }
 
 .decide <- function(ctx, title, rationale, evidence, decided_by, alternatives,
-                    uncertainty, recorded_by, decided_at, correction_of, supersedes) {
+                    uncertainty, recorded_by, decided_at, correction_of, supersedes, review_info = NULL) {
   .writable(ctx)
   .check_catalog(ctx)
   if (!is.null(ctx$s))
@@ -104,6 +112,8 @@
   names(refs) <- make.unique(labels)
   inputs <- lapply(refs, function(x) scworkbench::wb_ref_entity(x$storage, x$id))
   links <- list()
+  family <- "decision_note"
+  fields <- c(fields, review_info)
   registry_name <- title
   current <- .decisions(ctx)
   if (!is.null(supersedes)) {
@@ -118,7 +128,12 @@
     links <- list(list(type = "supersedes", capsule_id = supersedes))
   }
   conflict <- current$capsule_id[current$title == title]
-  if (length(setdiff(conflict, supersedes)))
+  if (identical(review_info$review_action, "preserve")) {
+    family <- "decision_review"
+    registry_name <- paste("Preserved branch", review_info$reviewed_decision,
+                           refs[[1]]$id, refs[[2]]$id)
+    links <- list(list(type = "preserves", capsule_id = review_info$reviewed_decision))
+  } else if (length(setdiff(conflict, supersedes)))
     .abort("Decision already exists. Review wb$decision(\"", conflict[1L],
            "\"). To replace it, supply all evidence and supersedes = \"", conflict[1L], "\".")
   if (!is.null(correction_of)) {
@@ -128,6 +143,9 @@
   fields$evidence_keys <- as.list(.named(unname(keys), names(refs)))
   lines <- c(paste("#", title), "", rationale, "", paste("Decided by", decided_by),
     paste("Recorded by", recorded_by),
+    if (!is.null(review_info)) c(paste("Review", review_info$review_action, review_info$reviewed_decision),
+      paste("Reason", review_info$review_reason), paste("Original", review_info$original_key),
+      paste("Candidate", review_info$candidate_key)),
     if (!is.null(decided_at)) paste("Decision date", fields$decided_at),
     if (!is.null(supersedes)) paste("Supersedes", supersedes),
     if (!is.null(correction_of)) paste("Corrects", fields$correction_of),
@@ -155,5 +173,5 @@
       role = "report", media_type = "text/markdown")), parameters = fields,
     created_by = recorded_by, purpose = "dataset_specific_reporting",
     rationale = "Document a judgment about retained evidence without transforming it.",
-    catalog_review = review, family_hint = "decision_note", relationships = links)
+    catalog_review = review, family_hint = family, relationships = links)
 }
