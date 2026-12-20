@@ -179,6 +179,16 @@
     }
     cat("  ", key, " (", type, ", ", flag, ") ", help, choices, "\n", sep = "")
   }
+  scientific <- spec[["scientific_arguments"]]
+  if (length(scientific)) {
+    cat("Scientific arguments\n")
+    for (name in names(scientific)) {
+      arg <- scientific[[name]]
+      cat("  ", name, " (", arg$role, ", scope ", arg$scope,
+          ", origin ", arg$origin, ") ", paste(arg$forms, collapse = " or "),
+          "\n", sep = "")
+    }
+  }
   cat("Outputs\n")
   for (nm in names(spec$produces)) {
     out <- spec$produces[[nm]]

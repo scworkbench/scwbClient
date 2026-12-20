@@ -2,6 +2,8 @@
 
 Start with `scwbClient::scwb_help()` before opening a bundle. Use `scwbClient::scwb_help("import")` for a new data file, `scwbClient::scwb_help("continue")` for saved results or `scwbClient::scwb_help("sessions")` for unfinished work. These guides ship with current core.
 
+Use `scwbClient::scwb_help("primitives")` to connect operations across sessions. A primitive is a typed scientific object. Pass its reference such as `fit$space` to the next method, read values with `wb$data(fit$space)` and reopen retained results with `wb$get(key)`.
+
 An R client for working with an existing scworkbench bundle. Activated packs supply callable functions. The client maintains a durable session, and core records the operations and dependencies.
 
 ## Install
@@ -55,49 +57,45 @@ choice <- wb$decide(
 print(choice$capsule_id)
 ```
 
-When evidence changes, inspect `wb$decisions(old_result)` and revise each
-affected judgment explicitly. Supply the entire evidence list for the new
-decision. The title may stay the same.
-
-```r
-old <- wb$decision(choice$capsule_id)
-revision <- wb$decide(old$title, "Use the corrected display with the same PCA.",
-  list(pca = saved$pca, display = updated_map), "Tutorial analyst",
-  supersedes = old$capsule_id)
-stopifnot(revision$capsule_id %in% wb$decisions(updated_map)$capsule_id)
-print(wb$decisions(include_history = TRUE))
-```
-
-Current decisions appear in `wb$decisions()` and `wb$handoff()`. Historical
-IDs still open their original reports and bindings. Review a stale ID before
-retrying. A separate note with a unique title and `correction_of` leaves
-both notes current. See `help("decisions", package = "scwbClient")`.
-
 ### Review possible changes to decision evidence
 
-After `wb$keep()`, a message can flag decisions that cite earlier results.
-Check `wb$handoff()$decision_reviews` before sharing a bundle. Review is
-advisory. A new run can be a deliberate alternative.
+Here we compare a second UMAP using the same PCA and a larger neighborhood.
+Keep it under a distinct ID. A new result can prompt a review without
+changing the existing decision.
 
 ```r
+alternative <- rep_ops$umap_fit(space = saved$pca, dims = 1:5,
+  n_neighbors = 15L, seed = 41L, space_id_out = "umap_k15")
+updated_map <- wb$keep(display = alternative$space_2d, model = alternative$model)$display
 pending <- wb$review_decisions()
 print(pending)
-# After choosing the relevant row, inspect both results and the judgment.
-item <- pending[1, , drop = FALSE]
-print(wb$decision(item$capsule_id)$reports)
-print(wb$history(wb$get(item$original)))
-print(wb$history(wb$get(item$candidate)))
+item <- pending[pending$capsule_id == choice$capsule_id &
+                pending$candidate == updated_map$key, , drop = FALSE]
+if (nrow(item) == 1L) {
+  print(wb$decision(item$capsule_id)$reports)
+  print(wb$history(wb$get(item$original)))
+  print(wb$history(wb$get(item$candidate)))
+}
 ```
 
-Choose one action per row after checking the evidence. For example, if
-the interpretation still holds with the new result, record that explicitly.
+Check the decision and both inputs before choosing an action. In this example
+the original map remains the display for clustering. Keep the second map as
+a separate comparison. If no review row matches, inspect the saved decisions
+directly. A missing flag does not establish that the evidence is unchanged.
 
 ```r
-note <- wb$resolve_decision(item, action = "reaffirm",
-  reason = "The corrected table supports the same interpretation.",
-  decided_by = "Example analyst")
+if (nrow(item) == 1L) {
+  note <- wb$resolve_decision(item, action = "preserve",
+    reason = "The 15-neighbor map is a sensitivity check on the original display.",
+    decided_by = "Tutorial analyst")
+}
 print(wb$review_decisions())
 ```
+
+For a new judgment use `wb$decide(..., supersedes = choice$capsule_id)`
+with the full revised evidence list. Use `wb$decisions(include_history = TRUE)`
+to inspect earlier judgments. Current decisions appear in `wb$handoff()`.
+See `help("decisions", package = "scwbClient")` for the available actions.
 
 - `"reaffirm"` carries the rationale forward with the new evidence.
 - `"revise"` requires a new `rationale`. Both actions supersede the
@@ -127,7 +125,7 @@ coords <- wb$data(saved$pca)
 wb$export(saved$pca, "coordinates.tsv.gz")
 ```
 
-For example, after a PeakVI fit, `wb$data(fit$fit_summary)` is a data frame ready for R. For a Leiden result, `wb$data(cl$clusters)` gives a vector named by cell ID. Spaces have cells in rows. A 2D space gives a table with cell_id, x and y. Other spaces give a matrix with cell IDs as row names. Registered single-fragment count matrices stay disk-backed. For a model, pass the reference directly to another operation. Calling `wb$data()` on a model gives an error with guidance. Use `?result_data` for preview limits and export options. Choose a new filename outside the bundle and session directories. Exporting does not retain a result in the bundle.
+For example, after a PeakVI fit, `wb$data(fit$fit_summary)` is a data frame ready for R. After converting community memberships to cell labels, `wb$data(clusters$clusters)` gives a vector named by cell ID. Spaces have cells in rows. A 2D space gives a table with cell_id, x and y. Other spaces give a matrix with cell IDs as row names. Registered single-fragment count matrices stay disk-backed. For a model, pass the reference directly to another operation. Calling `wb$data()` on a model gives an error with guidance. Use `?result_data` for preview limits and export options. Choose a new filename outside the bundle and session directories. Exporting does not retain a result in the bundle.
 
 For a projected trajectory, `wb$data()` returns one row per point. After a
 `slingshot_project` call saved in `projection`, draw each curve separately.
@@ -204,7 +202,7 @@ plan <- wb$plan_keep(graph = g$result, groups = clusters$clusters)
 print(plan[!plan$selected, c("operation", "output")])
 extra <- plan$key[plan$output %in% c("memberships", "communities", "run_summary")]
 labels <- wb$keep(graph = g$result, groups = clusters$clusters, .include = extra)
-saveRDS(c(map = map_key, wb$keys(labels)), "map-keys.rds")
+saveRDS(c(map = map_key, graph = labels$graph$key, groups = labels$groups$key), "map-keys.rds")
 wb$export(labels$graph, "edges.tsv.gz")
 wb$close()
 ```
@@ -241,9 +239,9 @@ library(scwbClient)
 wb <- scwb_open("example.bundle", read_only = TRUE)
 maps <- subset(wb$results(), output == "space_2d" & state == "retained")
 print(maps)
-# This example assumes the bundle contains one retained 2D map.
-stopifnot(nrow(maps) == 1L)
-map <- wb$get(maps$key)
+refs <- wb$reopen(readRDS("map-keys.rds"))
+map <- refs$map
+stopifnot(map$key %in% maps$key)
 wb$history(map)
 print(wb$decisions())
 for (id in wb$decisions(for_result = map)$capsule_id) {

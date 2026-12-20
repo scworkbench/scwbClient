@@ -36,3 +36,14 @@ stopifnot(inherits(amb, "scwb_ambiguous_operation"),
           identical(amb$candidates, names(ctx$specs)),
           grepl('wb$guide("one::normalize"', conditionMessage(amb), fixed = TRUE),
           identical(scwbClient:::.find_op(ctx, "two::normalize"), 2L))
+
+# Display scientific roles only when the installed contract provides them.
+spec <- list(op_name = "demo::score", description = "Score signatures",
+             params = list(list(name = "features", type = "list", required = TRUE)))
+plain <- capture.output(scwbClient:::.help_op(spec))
+spec$scientific_arguments <- list(features = list(role = "feature_groups",
+    scope = "matrix", origin = "manual", forms = c("vector", "named list")))
+shown <- capture.output(scwbClient:::.help_op(spec))
+stopifnot(!any(grepl("Scientific arguments", plain, fixed = TRUE)),
+          any(grepl("features (feature_groups, scope matrix, origin manual) vector or named list",
+                    shown, fixed = TRUE)))

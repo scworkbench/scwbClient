@@ -6,7 +6,7 @@ scwb_help(topic = "start")
 }
 \arguments{
 \item{topic}{One of \code{start}, \code{import}, \code{metadata}, \code{continue}, \code{sessions},
-\code{workflow}, \code{discovery}, \code{results}, \code{external_analysis},
+\code{primitives}, \code{workflow}, \code{discovery}, \code{results}, \code{external_analysis},
 \code{record}, \code{decisions}, \code{packs}, \code{tutorial} or \code{reference}.}
 }
 \description{

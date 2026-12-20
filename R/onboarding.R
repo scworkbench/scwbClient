@@ -2,7 +2,7 @@
 scwb_help <- function(topic = "start") {
   pages <- c(start = "START_HERE", import = "IMPORT_DATA", metadata = "METADATA_IMPORT",
     continue = "CONTINUE_ANALYSIS", sessions = "SESSION_RECOVERY",
-    workflow = "ANALYSIS_WORKFLOW", discovery = "DISCOVERY", results = "RESULTS",
+    primitives = "PRIMITIVES", workflow = "ANALYSIS_WORKFLOW", discovery = "DISCOVERY", results = "RESULTS",
     external_analysis = "EXTERNAL_ANALYSIS", record = "SCIENTIFIC_RECORD",
     decisions = "ANALYSIS_CAPSULES",
     packs = "PACK_DEVELOPMENT", tutorial = "RNA_MAP_TUTORIAL", reference = "README")

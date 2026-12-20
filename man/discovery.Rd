@@ -38,7 +38,10 @@ When there is no key, use the bundle identifier shown.
 \code{wb$guide(operation, from = NULL, format = c("text", "list"))} prints a call template, counts and
 parameter help by default. Use \code{format = "list"} to retrieve the
 guide silently. The call_text field is printable, call is an R expression,
-and parameters and outputs are named lists. Ambiguous names raise
+and parameters and outputs are named lists.
+When core declares scientific arguments, inspect
+\code{guide$interface$scientific_arguments} for their role, scope, origin
+and accepted forms. The printed guide summarizes these fields. Ambiguous names raise
 scwb_ambiguous_operation with qualified candidates. The reference is placed in the matching slot when unique.
 Replace symbols beginning with choose_ with explicit values. Review defaults
 before running any call. The invisible result contains the call object,

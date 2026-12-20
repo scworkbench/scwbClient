@@ -17,3 +17,12 @@ if (nzchar(system.file("onboarding", "START_HERE.md", package = "scworkbench")))
   invisible(capture.output(index <- scwb_help("reference")))
   stopifnot(basename(index) == "README.md")
 }
+
+# Keep the operator vocabulary synchronized with the installed engine.
+if (nzchar(system.file("onboarding", "PRIMITIVES.md", package = "scworkbench"))) {
+  guide <- capture.output(scwb_help("primitives"))
+  catalog <- scworkbench::wb_primitive_catalog_semantic()
+  kinds <- vapply(catalog$primitives, function(x) x$primitive_kind, character(1))
+  stopifnot(all(vapply(kinds, function(kind)
+    sum(startsWith(guide, paste0("| `", kind, "` |"))) == 1L, logical(1))))
+}

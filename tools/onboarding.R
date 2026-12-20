@@ -32,6 +32,14 @@ stopifnot(file.rename(file.path(root, sub("-maps[.]pdf$", "", maps)),
 intro <- blocks(file.path(guides, "AGENT_OPERATOR_GUIDE.md"))[[1]]
 stopifnot(any(grepl("scwbClient::scwb_open", intro, fixed = TRUE)))
 run("inspect", c(intro, "stopifnot(!is.null(guide$example), file.exists(guide$example$path))"), root)
+# Check the printed handoff in two separate R processes.
+primitive_dir <- tempfile("primitive-guides-")
+dir.create(primitive_dir)
+steps <- blocks(file.path(guides, "PRIMITIVES.md"))
+stopifnot(length(steps) == 2L)
+run("primitive_fit", steps[[1]], primitive_dir)
+run("primitive_reopen", c(steps[[2]],
+  'stopifnot(nrow(xy) == ncol(SeuratObject::pbmc_small), nzchar(kept$map$key))'), primitive_dir)
 demo <- tempfile("client-readme-")
 dir.create(demo)
 setup <- c('b <- scworkbench::wb_init_bundle("example.bundle")',
