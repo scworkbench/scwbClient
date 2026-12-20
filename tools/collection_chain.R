@@ -20,7 +20,7 @@ nn <- rep_ops$knn_neighbors(space = fit, query_cells = ids,
   candidate_cells = ids, k = 6L, include_query = TRUE, backend = "rann_exact")
 graph <- nets$graph_from_neighbors(neighbors = nn, k = 5L,
   symmetrize = "union", weighting = "inverse_distance")
-groups <- nets$graph_communities(source = graph$result, weight_attribute = "weight",
+groups <- nets$graph_communities(source = graph, weight_attribute = "weight",
   resolution = 1.2, iterations = 2L, seed = 4L)
 labels <- nets$communities_to_cells(memberships = groups, space = fit)
 sample <- rna$cell_suffix_label()
@@ -30,6 +30,7 @@ inputs <- function(ref) wb$history(ref)$run$inputs$user_inputs
 stopifnot(identical(inputs(fit$space)$matrix$output, "matrix"),
   identical(inputs(nn$neighbors)$space$output, "space"),
   identical(inputs(graph$result)$neighbors$output, "neighbors"),
+  identical(inputs(groups$memberships)$source$output, "result"),
   identical(inputs(labels$clusters)$memberships$output, "memberships"),
   identical(inputs(result$summary)$a$output, "clusters"),
   identical(inputs(result$summary)$b$output, "labels"))
