@@ -11,6 +11,8 @@ ids <- paste0("cell",1:40)
 invisible(wb_define_cells(b,ids))
 invisible(wb_attach_matrix(b,"rna",matrix(rpois(40*40,4),40,40,
   dimnames=list(paste0("G",1:40),ids)),feature_type="gene"))
+invisible(wb_attach_matrix(b,"independent",matrix(rpois(40*40,5),40,40,
+  dimnames=list(paste0("G",1:40),ids)),feature_type="gene"))
 wb_close_bundle(b)
 wb <- scwb_open(path,packs="scwbRepresentation")
 stopifnot(!nrow(wb$decisions()))
@@ -20,7 +22,15 @@ s <- wb$keep(space=fit$space, loadings=fit$loadings, other=fit$fit_summary)
 a <- wb$decide("Keep the original branch","Original analysis",list(map=s$space),"Ana")
 b <- wb$decide("Choose a map","Original basis",list(map=s$space),"Ana")
 d <- wb$decide("Check dimensions","Check fit",list(map=s$space,loadings=s$loadings),"Ana")
-stopifnot(nrow(wb$review_decisions())==0L)
+# A current decision plus an unrelated retention produces no matching rows.
+unrelated <- wb$ops$scwbrepresentation$pca_fit(matrix="independent",n_components=5L,
+                                               seed=1L,space_id_out="independent_pca")
+quiet <- capture.output(independent <- wb$keep(space=unrelated$space,loadings=unrelated$loadings,
+                                 other=unrelated$fit_summary), type="message")
+empty <- wb$review_decisions()
+stopifnot(!any(grepl("Decision review unavailable|current decision",quiet)),
+          nrow(empty)==0L, all(vapply(empty,is.character,logical(1))),
+          identical(wb$handoff()$decision_reviews,empty))
 fit <- wb$ops$scwbrepresentation$pca_fit(matrix="rna",n_components=4L,seed=2L,space_id_out="second_pca")
 msg <- capture.output(two <- wb$keep(space=fit$space,loadings=fit$loadings,other=fit$fit_summary),
                       type="message")

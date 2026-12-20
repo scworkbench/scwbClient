@@ -3,6 +3,8 @@
   if (!"wb_decision_candidates" %in% getNamespaceExports("scworkbench"))
     .abort("Update scworkbench for decision review.")
   x <- scworkbench::wb_decision_candidates(ctx$b)
+  # Earlier 0.1.14 builds return logical(0) for SQL expressions with no rows.
+  if (!nrow(x)) x$original <- x$candidate <- character()
   notes <- .decisions(ctx)
   x$title <- notes$title[match(x$capsule_id, notes$capsule_id)]
   x[c("capsule_id","title","evidence","original","candidate","operation")]
