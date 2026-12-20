@@ -21,7 +21,7 @@ stopifnot(identical(lapply(first, function(x) x$key), lapply(unclass(first), fun
           "scwbrepresentation::umap_fit" %in% wb$search(from = first$space, produces = "space_2d")$operation,
           nrow(wb$overview()$staged) == nrow(wb$staged()))
 reject(wb$keep(first$space,first$space),"Repeated")
-reject(wb$ops$scwbrepresentation$knn_neighbors(space=first,query_cells="all"),"single named")
+reject(wb$ops$scwbrepresentation$knn_neighbors(space=list(first),query_cells="all"),"single named")
 stopifnot(!wb$summary()$paused)
 saved <- wb$keep(primary=first$space)
 stopifnot(identical(lapply(saved, function(x) x$key), list(primary = saved$primary$key)),

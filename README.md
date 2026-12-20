@@ -181,18 +181,18 @@ p <- wb$plot(saved$map, color_by = clusters$clusters, labels = TRUE)
 ggplot2::ggsave("clusters.pdf", p, width = 7, height = 5)
 ```
 
-On a core and pack with these table contracts, you can shorten two arguments in
-the example above to `neighbors = nn` and `memberships = cl`. The client checks
-the whole supplied collection against the named input before starting a run.
-The neighbor table and the membership table each have a distinct scientific
-role and required columns. Core still validates the actual values and cell
-alignment during execution. Provenance records the exact reference either way.
+Pass a whole result collection to a supported named input. For example, use
+`space = fit` for the PCA fit above, `neighbors = nn` for graph construction,
+or `memberships = cl` for cell labels. Use `model = map` for UMAP projection.
+Keep `source = g$result` explicit for a graph input.
 
-If a collection is ambiguous or has incomplete evidence, inspect the candidate
-reasons and choose the intended output explicitly, e.g. `memberships = cl$memberships`.
-An incompatible table needs a different source. For older packs and other input
-kinds use named outputs as shown above. Leave `source = g$result` and
-`space = saved$pca` explicit.
+Core checks each candidate before execution. Exactly one must qualify and all
+others must be ruled out. A display map cannot stand in for the latent space.
+If evidence is incomplete or ambiguous, inspect the candidate reasons and
+choose a suitable reference explicitly, for example `space = fit$space`.
+Runtime checks of values, cell alignment and model linkage still apply.
+Provenance records the same selected reference either way. See
+`tools/collection_latent.R` for an example that reopens the bundle.
 
 For a matrix with the following marker names, use an explicitly retained normalized matrix or an imported matrix ID available in your bundle. You can also use `norm$matrix` while that output is staged.
 

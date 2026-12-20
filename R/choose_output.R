@@ -1,9 +1,9 @@
 # The client owns reference lifecycle and display. Core owns all matching rules.
 .choose_output <- function(ctx, spec, slot, outputs, expr) {
   label <- paste0(spec$op_name, " argument ", slot)
-  contract <- spec$inputs[[slot]]$table_contract
-  if (is.null(contract))
-    .abort(label, " has no automatic table selection. Select a single named output for a ",
+  input <- spec$inputs[[slot]]
+  if (is.null(input) || is.null(spec$source_pack))
+    .abort(label, " has no automatic output selection. Select a single named output for a ",
            "primitive input or supply the required parameter value. See wb$guide(\"", spec$op_name, "\").")
 
   refs <- as.list(outputs)
@@ -28,15 +28,20 @@
   lines <- paste0("  ", checks$candidate, "  ", checks$status, " (", checks$reason, ")")
   ok <- checks$status == "compatible"
   lines[ok] <- paste0(lines[ok], "  ", examples[ok])
-  columns <- paste0(names(contract$columns), " (", unlist(contract$columns, use.names = FALSE), ")")
-  required <- paste0("Requires ", contract$type, " with ", paste(columns, collapse = ", "), ".")
+  contract <- input$table_contract
+  required <- if (is.null(contract)) {
+    paste0("Requires ", input$kind, ".")
+  } else {
+    columns <- paste0(names(contract$columns), " (", unlist(contract$columns, use.names = FALSE), ")")
+    paste0("Requires ", contract$type, " with ", paste(columns, collapse = ", "), ".")
+  }
   hint <- if (choice$status == "incompatible") {
-    "Supply a different result matching the required table."
+    "Supply a different result matching the required input."
   } else {
     paste0(if (!is.symbol(expr)) "Assign the collection to outputs first. ",
            "Select one suitable reference explicitly. Runtime checks still apply.")
   }
   stop(errorCondition(paste(c(paste(label, "selection is", choice$status), required, lines, hint), collapse = "\n"),
                       class = "scwb_selection_error", operation = spec$op_name,
-                      input = slot, status = choice$status, required = contract, checks = checks))
+                      input = slot, status = choice$status, required = if (is.null(contract)) input else contract, checks = checks))
 }

@@ -36,14 +36,14 @@ workspace unless requested. The first calculation starts a durable
 session, or continues the one explicitly resumed. Operations accept
 exact named arguments. Defaults are evaluated by scworkbench.
 
-A direct table input with a supported scientific contract can accept a whole
+A supported direct space, model or table input can accept a whole
 output collection, for example \code{neighbors = nn} instead of
 \code{neighbors = nn$neighbors}. One output must satisfy the required role
-and columns and all others must be ruled out. On ambiguity, missing evidence
+and contract and all others must be ruled out. For example, pass the whole PCA fit as \code{space = fit} to a neighbor search. On ambiguity, missing evidence
 or incompatibility, inspect \code{scwb_selection_error} fields
 \code{status}, \code{required} and \code{checks}. Choosing one reference
-explicitly still requires runtime validation. For older installations and
-other input kinds, pass a single named output.
+explicitly still requires runtime validation. For other input kinds,
+pass a single named output.
 }
 \section{Discovery and execution}{
 \describe{
