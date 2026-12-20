@@ -50,6 +50,16 @@ setup <- c('b <- scworkbench::wb_init_bundle("example.bundle")',
   'scworkbench::wb_attach_matrix(b, "rna", m, feature_type = "gene")',
   'scworkbench::wb_close_bundle(b)')
 examples <- blocks("README.md")
+# The trajectory snippet has its own inputs and client. Run it on actual
+# projected curves from the dedicated retained-curve fixture.
+curve <- which(vapply(examples, function(x) any(grepl("projection$curves", x, fixed = TRUE)), logical(1)))
+stopifnot(length(curve) == 1L)
+curve_dir <- tempfile("client-curves-")
+dir.create(curve_dir)
+run("trajectory", c(readLines("tools/curve_data.R"),
+  'wb <- scwb_open(path, read_only = TRUE)', 'projection <- wb$reopen(keys)',
+  examples[[curve]], 'stopifnot(nrow(curves) == 80L)', 'wb$close()'), curve_dir)
+examples <- examples[-curve]
 # The two standalone sessions follow the continuous fit and export example.
 n <- length(examples)
 stopifnot(n >= 3L, any(grepl("wb$export(", unlist(examples), fixed = TRUE)))

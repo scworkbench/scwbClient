@@ -137,7 +137,7 @@ wb$export(saved$pca, "coordinates.tsv.gz")
 
 For example, after a PeakVI fit, `wb$data(fit$fit_summary)` is a data frame ready for R. After converting community memberships to cell labels, `wb$data(clusters$clusters)` gives a vector named by cell ID. Spaces have cells in rows. A 2D space gives a table with cell_id, x and y. Other spaces give a matrix with cell IDs as row names. Registered single-fragment count matrices stay disk-backed. For a model, pass the reference directly to another operation. Calling `wb$data()` on a model gives an error with guidance. Use `?result_data` for preview limits and export options. Choose a new filename outside the bundle and session directories. Exporting does not retain a result in the bundle.
 
-For a projected trajectory, `wb$data()` returns one row per point. After a
+In a separate trajectory analysis, `wb$data()` returns one row per point. After a
 `slingshot_project` call saved in `projection`, draw each curve separately.
 
 ```r
@@ -249,7 +249,7 @@ workspace. For importing sample labels see `scwb_help("metadata")`.
 After closing writers, run a single content check on a quiet bundle.
 
 ```r
-reader <- scwb_open("analysis.bundle", read_only = TRUE)
+reader <- scwb_open("example.bundle", read_only = TRUE)
 report <- reader$verify(required = readRDS("map-keys.rds"))
 reader$close()
 print(report)
