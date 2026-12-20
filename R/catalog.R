@@ -40,11 +40,12 @@
 .generator <- function(.keys, .dispatch) {
   force(.keys); force(.dispatch)
   f <- function() {
-    .args <- names(as.list(sys.call())[-1L])
+    .args <- as.list(sys.call())[-1L]
     if (length(sys.call()) > 1L &&
-        (is.null(.args) || any(!nzchar(.args)) || any(!.args %in% .keys) || anyDuplicated(.args)))
+        (is.null(names(.args)) || any(!nzchar(names(.args))) ||
+         any(!names(.args) %in% .keys) || anyDuplicated(names(.args))))
       stop("Use exact, named operation arguments. See wb$help().", call. = FALSE)
-    .dispatch(if (length(.args)) mget(.args, envir = environment(), inherits = FALSE) else list())
+    .dispatch(if (length(.args)) mget(names(.args), envir = environment(), inherits = FALSE) else list(), .args)
   }
   formals(f) <- as.pairlist(.named(rep(list(quote(expr = )), length(.keys)), .keys))
   f
@@ -52,11 +53,11 @@
 
 .bind <- function(ctx, spec, generation) {
   force(spec); force(generation)
-  .generator(.schema(spec), function(inputs) {
+  .generator(.schema(spec), function(inputs, expressions) {
     .check_catalog(ctx)
     if (!identical(ctx$generation, generation))
       .abort("Obsolete operation handle. Select the function again from wb$ops.")
-    .execute(ctx, spec, inputs)
+    .execute(ctx, spec, inputs, expressions)
   })
 }
 

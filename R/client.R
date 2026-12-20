@@ -51,8 +51,13 @@
   value
 }
 
-.execute <- function(ctx, spec, inputs) {
+.execute <- function(ctx, spec, inputs, expressions) {
   .writable(ctx)
+  # Resolve before creating a session. Only the exact chosen reference enters provenance.
+  for (slot in names(inputs)) {
+    if (inherits(inputs[[slot]], "scwb_outputs"))
+      inputs[[slot]] <- .choose_output(ctx, spec, slot, inputs[[slot]], expressions[[slot]])
+  }
   values <- lapply(inputs, function(x) .input(ctx, x))
   if (is.null(ctx$s)) {
     if (!identical(.workspace_path(ctx$root), ctx$root))

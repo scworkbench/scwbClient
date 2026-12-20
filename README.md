@@ -181,6 +181,19 @@ p <- wb$plot(saved$map, color_by = clusters$clusters, labels = TRUE)
 ggplot2::ggsave("clusters.pdf", p, width = 7, height = 5)
 ```
 
+On a core and pack with these table contracts, you can shorten two arguments in
+the example above to `neighbors = nn` and `memberships = cl`. The client checks
+the whole supplied collection against the named input before starting a run.
+The neighbor table and the membership table each have a distinct scientific
+role and required columns. Core still validates the actual values and cell
+alignment during execution. Provenance records the exact reference either way.
+
+If a collection is ambiguous or has incomplete evidence, inspect the candidate
+reasons and choose the intended output explicitly, e.g. `memberships = cl$memberships`.
+An incompatible table needs a different source. For older packs and other input
+kinds use named outputs as shown above. Leave `source = g$result` and
+`space = saved$pca` explicit.
+
 For a matrix with the following marker names, use an explicitly retained normalized matrix or an imported matrix ID available in your bundle. You can also use `norm$matrix` while that output is staged.
 
 ```r
