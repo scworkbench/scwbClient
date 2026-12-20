@@ -57,6 +57,16 @@ choice <- wb$decide(
 print(choice$capsule_id)
 ```
 
+Repeat the same `wb$decide()` call to recover the current capsule after a
+restart. The client checks the complete submission, including the ordered
+evidence labels, keys and bindings. Comparing titles and rationale alone can
+miss a change in evidence. A retry of a revision also works with the original
+predecessor ID while that revision remains current.
+
+Read the reason directly from `wb$decisions()$rationale`. For one decision,
+`wb$decision(id)$fields` contains the recorded arguments, including
+`evidence_keys`. Use `wb$decision(id)$inputs` for the bound entities.
+
 ### Review possible changes to decision evidence
 
 Here we compare a second UMAP using the same PCA and a larger neighborhood.

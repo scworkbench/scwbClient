@@ -23,6 +23,20 @@ note <- wb$decide("Use five dimensions","Review of loadings.\nQuoted \"test\" an
    list(s$space,s$loadings), "Reviewer", recorded_by="Analyst", decided_at="2026-12-18",
    alternatives="Four dimensions", uncertainty="Depth effects")
 id <- note$capsule_id
+repeat_note <- function(evidence = list(s$space$key,s$loadings$key),
+                        actor = "Reviewer", uncertainty = "Depth effects", supersedes = NULL)
+  wb$decide("Use five dimensions",note$description, evidence, actor, recorded_by="Analyst",
+            decided_at="2026-12-18", alternatives="Four dimensions",
+            uncertainty=uncertainty, supersedes=supersedes)
+stopifnot(identical(wb$decisions()$rationale, note$description),
+          identical(repeat_note(),note),
+          identical(repeat_note(supersedes=id)$capsule_id,id),
+          nrow(wb$decisions(include_history=TRUE))==1L)
+reject(repeat_note(actor="Different"),"already exists")
+reject(repeat_note(uncertainty="New"),"already exists")
+reject(repeat_note(list(s$space,s$other)),"already exists")
+reject(repeat_note(list(map=s$space,s$loadings)),"already exists")
+reject(repeat_note(list(s$loadings,s$space)),"already exists")
 stopifnot(nrow(note$inputs)==2L, nrow(wb$decisions(s$loadings))==1L,
   nrow(wb$decisions(s$space$key))==1L,!nrow(wb$decisions(s$other)))
 reject(wb$decide("Use five dimensions","test",s$space,"A"),"already exists")
@@ -51,7 +65,11 @@ reject(reader$decide("test","test",s$space,"A"),"read-only")
 result <- reader$get(s$loadings$key)
 stopifnot(identical(reader$decisions(result)$capsule_id,id))
 full <- reader$decision(id)
-stopifnot(grepl("Depth effects",full$reports$decision),grepl("β",full$reports$decision),
+stopifnot(identical(full$rationale,note$description),
+          identical(full$fields$uncertainty,"Depth effects"),
+          identical(full$capsule_rationale,note$capsule_rationale),
+          identical(full$fields,note$fields),identical(full$rationale,note$rationale),
+          grepl("Depth effects",full$reports$decision),grepl("β",full$reports$decision),
   grepl(result$key,full$reports$decision,fixed=TRUE),full$created_by=="Analyst",
   identical(note$inputs,full$inputs))
 reader$close()
@@ -76,9 +94,12 @@ title <- "Use five dimensions"
 reject(wb$decide(title,"test",space,"A"),id)
 reject(wb$decide(title,"test",space,"A",correction_of=id,supersedes=id),"either")
 rev <- wb$decide(title,"Updated evidence",space,"A",supersedes=id)
+retry <- function(pre) wb$decide(title,"Updated evidence",space,"A",supersedes=pre)
+stopifnot(retry(id)$capsule_id==rev$capsule_id, retry(rev$capsule_id)$capsule_id==rev$capsule_id)
 reject(wb$decide(title,"test",space,"A",supersedes=id),"already superseded")
 reject(wb$decide(title,"test",space,"A"),rev$capsule_id)
 latest <- wb$decide(title,"Second revision",space,"B",supersedes=rev$capsule_id)
+reject(retry(id),"already superseded")
 stopifnot(!nrow(wb$decisions(s$loadings$key)),
           identical(wb$decisions(s$loadings$key,include_history=TRUE)$capsule_id,id),
           identical(wb$handoff()$decisions,wb$decisions()),

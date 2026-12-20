@@ -18,6 +18,7 @@
   }
   rows$status <- ifelse(is.na(rows$superseded_by), "current", "superseded")
   rows$title <- rows$name
+  rows$rationale <- if (nrow(rows)) rows$description else character()
   # Only remove the exact registry suffix for the recorded predecessor.
   for (i in which(!is.na(rows$supersedes))) {
     suffix <- .revision_suffix(rows$supersedes[i])
@@ -51,7 +52,7 @@
     }, logical(1)), , drop = FALSE]
   }
   rownames(rows) <- NULL
-  rows[c("capsule_id", "title", "registered_at", "status", "supersedes", "superseded_by")]
+  rows[c("capsule_id", "title", "rationale", "registered_at", "status", "supersedes", "superseded_by")]
 }
 
 .decision_id <- function(ctx, id) {
@@ -61,12 +62,20 @@
   id
 }
 
+.decision_content <- function(cap) {
+  cap$fields <- .decision_fields(cap)
+  cap$capsule_rationale <- cap$rationale
+  cap$rationale <- if (is.null(cap$fields$rationale)) cap$description else cap$fields$rationale
+  cap
+}
+
 .decision <- function(ctx, id) {
   cap <- scworkbench::wb_capsule(ctx$b, .decision_id(ctx, id))
   rows <- .decision_rows(ctx)
   i <- match(id, rows$capsule_id)
   for (field in c("title", "status", "supersedes", "superseded_by"))
     cap[[field]] <- rows[[field]][i]
+  cap <- .decision_content(cap)
   all <- scworkbench::wb_capsules(ctx$b)
   reviews <- all$capsule_id[which(all$family_hint == "decision_review")]
   cap$preserved_branches <- Filter(Negate(is.null), lapply(reviews, function(key) {
@@ -82,6 +91,24 @@
     paste(readLines(path, encoding = "UTF-8", warn = FALSE), collapse = "\n")
   }), out$output_name[reports])
   cap
+}
+
+# Compare the actual bindings as well as recorded keys. The ordered labels
+# appear in the report. Never infer equivalence from title or prose alone.
+.same_decision <- function(cap, fields, refs, links) {
+  recorded <- .decision_fields(cap)
+  inputs <- cap$inputs
+  relationships <- cap$relationships
+  identical(recorded, fields) &&
+    identical(cap$description, fields$rationale) &&
+    identical(cap$created_by, fields$recorded_by) &&
+    identical(inputs$input_name, names(refs)) &&
+    identical(inputs$entity_kind, unname(vapply(refs, function(x) x$storage, ""))) &&
+    identical(inputs$entity_id, unname(vapply(refs, function(x) x$id, ""))) &&
+    nrow(relationships) == length(links) &&
+    all(vapply(seq_along(links), function(i)
+      identical(relationships$relationship_type[i], links[[i]]$type) &&
+      identical(relationships$related_capsule_id[i], links[[i]]$capsule_id), logical(1)))
 }
 
 .decide <- function(ctx, title, rationale, evidence, decided_by, alternatives,
@@ -121,8 +148,6 @@
     if (!"supersedes" %in% names(scworkbench::wb_capsules(ctx$b)))
       .abort("Update scworkbench to support decision supersession.")
     supersedes <- .decision_id(ctx, supersedes)
-    if (!supersedes %in% current$capsule_id)
-      .abort("Decision already superseded. Review wb$decisions() before revising.")
     registry_name <- paste0(title, .revision_suffix(supersedes))
     fields$supersedes <- supersedes
     links <- list(list(type = "supersedes", capsule_id = supersedes))
@@ -133,14 +158,30 @@
     registry_name <- paste("Preserved branch", review_info$reviewed_decision,
                            refs[[1]]$id, refs[[2]]$id)
     links <- list(list(type = "preserves", capsule_id = review_info$reviewed_decision))
-  } else if (length(setdiff(conflict, supersedes)))
-    .abort("Decision already exists. Review wb$decision(\"", conflict[1L],
-           "\"). To replace it, supply all evidence and supersedes = \"", conflict[1L], "\".")
+  }
   if (!is.null(correction_of)) {
     fields$correction_of <- .decision_id(ctx, correction_of)
     links <- list(list(type = "correction_of", capsule_id = fields$correction_of))
   }
   fields$evidence_keys <- as.list(.named(unname(keys), names(refs)))
+  if (family == "decision_note" && length(conflict) == 1L) {
+    cap <- scworkbench::wb_capsule(ctx$b, conflict)
+    if (.same_decision(cap, fields, refs, links)) return(.decision_content(cap))
+    # A caller may refresh the current ID on every run. Ignore only the
+    # version pointer, never a correction, review or changed evidence.
+    if (identical(conflict, supersedes) && is.null(review_info)) {
+      previous <- current$supersedes[match(conflict, current$capsule_id)]
+      expected <- fields
+      expected$supersedes <- if (!is.na(previous)) previous
+      prior <- if (is.na(previous)) list() else list(list(type="supersedes", capsule_id=previous))
+      if (.same_decision(cap, expected, refs, prior)) return(.decision_content(cap))
+    }
+  }
+  if (!is.null(supersedes) && !supersedes %in% current$capsule_id)
+    .abort("Decision already superseded. Review wb$decisions() before revising.")
+  if (family == "decision_note" && length(setdiff(conflict, supersedes)))
+    .abort("Decision already exists. Review wb$decision(\"", conflict[1L],
+           "\"). To replace it, supply all evidence and supersedes = \"", conflict[1L], "\".")
   lines <- c(paste("#", title), "", rationale, "", paste("Decided by", decided_by),
     paste("Recorded by", recorded_by),
     if (!is.null(review_info)) c(paste("Review", review_info$review_action, review_info$reviewed_decision),
@@ -168,10 +209,11 @@
     reviewed_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
     candidate_op_names = intersect(unique(vapply(refs, function(x) x$operation, "")), ops),
     decision = "retain_as_capsule")
-  scworkbench::wb_capsule_register(ctx$b, name = registry_name, description = rationale,
+  cap <- scworkbench::wb_capsule_register(ctx$b, name = registry_name, description = rationale,
     inputs = inputs, script = script, outputs = list(decision = list(path = report,
       role = "report", media_type = "text/markdown")), parameters = fields,
     created_by = recorded_by, purpose = "dataset_specific_reporting",
     rationale = "Document a judgment about retained evidence without transforming it.",
     catalog_review = review, family_hint = family, relationships = links)
+  .decision_content(cap)
 }

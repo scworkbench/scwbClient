@@ -14,28 +14,40 @@ behind retained results. It records a judgment and leaves the analysis unchanged
 \code{wb$decide(title, rationale, evidence, decided_by, alternatives = NULL,
 uncertainty = NULL, recorded_by = decided_by, decided_at = NULL,
 correction_of = NULL, supersedes = NULL)} returns the registered capsule, including
-\code{capsule_id}. For a new decision use a unique title, a reason and the name of the person
+\code{capsule_id}, \code{rationale} and \code{fields} as in \code{wb$decision()}.
+For a new decision use a unique title, a reason and the name of the person
 or agent responsible. Supply one retained reference, its full key, or a
 list of those values. Optional list names label evidence. Finish the active
 session with \code{wb$keep()} first. Only the bundle writer may register a decision.
+
+Repeating an identical submission returns the current capsule without writing
+another version. This checks the title, all supplied metadata, relationship,
+and ordered evidence labels, keys and bound entities. A changed submission
+with the same title needs explicit supersession. An unchanged replacement
+targeting the current ID is a no-op. A retry using a stale predecessor succeeds
+only when the exact direct replacement is still current. Give a distinct title
+for a separate judgment.
 
 Each optional text field takes a single string. Give the original decision
 date when recording retrospectively. Registration time is recorded separately.
 Use \code{recorded_by} when recording another person's decision.
 Supply \code{supersedes} with the current decision ID to replace a judgment.
 The title can be reused. Provide the full replacement evidence and rationale.
-A stale predecessor is rejected. Recomputing results never revises a decision.
+Recomputing results never revises a decision.
 Use \code{correction_of} alone for a separate, uniquely titled annotation
 that leaves the previous decision current.
 
 \code{wb$decisions(for_result = NULL, include_history = FALSE)} lists
-current decisions with title, registration time, status and direct
+current decisions with title, rationale, registration time, status and direct
 \code{supersedes} and \code{superseded_by} IDs. Set \code{include_history = TRUE}
 to include earlier versions. A retained
 reference or key filters by bound entity kind and ID. This is a direct lookup
 and does not include downstream or upstream results.
 
 \code{wb$decision(capsule_id)} returns the public capsule record with
+the scientific \code{rationale}, the underlying registry rationale in
+\code{capsule_rationale}, and the named list \code{fields} of recorded
+parameters including \code{evidence_keys}. It also includes
 \code{inputs}, \code{relationships} and verified plain-text and Markdown
 \code{reports}. Read a client-created report with \code{$reports$decision}.
 \code{wb$review_decisions()} returns pending rows for later retained outputs
