@@ -97,6 +97,9 @@ exact named arguments. Defaults are evaluated by scworkbench.
   \item{\code{wb$receipt()}}{Publication table from the latest completed keep call.}
   \item{\code{wb$results()}}{List recorded outputs by snapshot, run and
     output. Unresolved rows are available for history inspection only.}
+  \item{\code{wb$verify(required = character(), progress = FALSE)}}{Run read-only
+    content validation of the saved bundle and check required retained keys.
+    See \link{verification} for scope, diagnostics and recovery.}
   \item{\code{wb$get(key)}}{Resolve one exact staged or retained key.}
   \item{\code{wb$data(ref)}}{Retrieve the scientific value. See \code{\link{result_data}} for previews and file export.}
   \item{\code{wb$load(ref)}}{Load a staged primitive, retained artifact

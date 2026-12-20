@@ -224,6 +224,27 @@ fresh client run `wb$handoff(readRDS("map-keys.rds"))` to check the required
 keys. Unresolved outputs are history entries. Staged outputs belong to a live
 workspace. For importing sample labels see `scwb_help("metadata")`.
 
+## Verify the saved bundle
+
+After closing writers, run a single content check on a quiet bundle.
+
+```r
+reader <- scwb_open("analysis.bundle", read_only = TRUE)
+report <- reader$verify(required = readRDS("map-keys.rds"))
+reader$close()
+print(report)
+stopifnot(report$ok)
+```
+
+This checks registered payloads, dependencies, capsule files and evidence
+bindings. It also checks that the requested keys resolve. Review
+`report$diagnostics`, `report$core$content_coverage` and
+`report$unresolved` for warnings and limits. A nonempty SQLite write-ahead
+log blocks validation. Close writers normally and retry. Never delete
+journal files. See `help("verification", package = "scwbClient")`.
+Scientific interpretation and numbers in unregistered reports still require
+independent review.
+
 ## Monitor a background job
 
 During long methods and publication the client starts an independent R

@@ -194,6 +194,7 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$results <- function() .index(ctx, FALSE)
   wb$get <- function(key) .get_ref(ctx, key)
   wb$handoff <- function(required = character()) .handoff(ctx, required)
+  wb$verify <- function(required = character(), progress = FALSE) .verify(ctx, required, progress)
   wb$keys <- function(refs) .keys(ctx, refs)
   wb$reopen <- function(keys) .reopen(ctx, keys)
   wb$edges <- function(ref, max_edges = 1000000L) .edges(ctx, ref, max_edges)

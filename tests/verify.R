@@ -1,0 +1,40 @@
+library(scwbClient)
+path <- tempfile("result-data")
+b <- scworkbench::wb_init_bundle(path)
+ids <- paste0("cell", 1:20)
+values <- rep(c("control", "treatment"), 10L)
+invisible(scworkbench::wb_define_cells(b, ids, metadata = data.frame(cell_id = ids, group = values)))
+scworkbench::wb_close_bundle(b)
+
+wb <- scwb_open(path)
+out <- wb$ops$core$metadata_cell_vector(source_column = "group", vector_name = "condition")
+saved <- wb$keep(condition = out$vector)
+key <- saved$condition$key
+note <- wb$decide("Use group", "Matched to the recorded condition.", saved$condition, "analyst")
+live <- wb$verify(key)
+stopifnot(live$ok || (live$status == "blocked" && !live$ok))
+wb$close()
+
+wb <- scwb_open(path, read_only = TRUE)
+files <- function() tools::md5sum(list.files(path, recursive = TRUE, full.names = TRUE, all.files = TRUE))
+before <- files()
+check <- wb$verify(key)
+stopifnot(identical(before, files()), identical(check$core$requested_level, "content"))
+stopifnot(check$ok, check$required$status == "available", key %in% check$retained$key)
+missing <- wb$verify("absent/run/output")
+stopifnot(!missing$ok, missing$required$status == "missing or unresolved")
+stopifnot(inherits(try(wb$verify(NA_character_), silent = TRUE), "try-error"))
+# Damage only the synthetic bundle, with no writer open.
+report <- list.files(path, pattern = "^decision[.]md$", full.names = TRUE, recursive = TRUE)
+stopifnot(length(report) == 1L)
+writeLines("unexpected replacement", report)
+damaged <- wb$verify(key)
+stopifnot(!damaged$ok, damaged$status == "error", damaged$required$status == "unchecked",
+          is.null(damaged$retained), is.null(damaged$unresolved),
+          "CAPSULE_OUTPUT_CONTENT_MISMATCH" %in% damaged$diagnostics$code,
+          length(capture.output(print(damaged))) > 0L)
+stopifnot(file.rename(report, tempfile()))
+lost <- wb$verify()
+stopifnot(!lost$ok, "CAPSULE_OUTPUT_MISSING_OR_UNSAFE" %in% lost$diagnostics$code)
+wb$close()
+stopifnot(inherits(try(wb$verify(), silent = TRUE), "try-error"))
