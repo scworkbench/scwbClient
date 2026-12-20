@@ -14,7 +14,7 @@ Use R 4.1 or later with scworkbench 0.1.14 or later. Install the operation packs
 R CMD INSTALL .
 ```
 
-The example requires scwbRNA, scwbRepresentation and scwbNetworks with the neighbor graph operations, an existing matrix named `rna` and enough cells and features for five PCA dimensions. For a self-contained synthetic example run `Rscript tools/integration.R` after installation.
+The example requires scwbRNA, scwbRepresentation and scwbNetworks with the neighbor graph operations, an imported gene count matrix named `rna` and enough cells and features for five PCA dimensions. For a self-contained synthetic example run `Rscript tools/integration.R` after installation.
 
 ## Fit a map
 
@@ -29,8 +29,8 @@ wb$inputs("pca_fit")
 rna <- wb$ops$scwbrna
 rep_ops <- wb$ops$scwbrepresentation
 norm <- rna$matrix_log_normalize(matrix = "rna", output_matrix_id = "logrna")
-fit <- rep_ops$pca_fit(matrix = norm$matrix, n_components = 5L, seed = 1L)
-map <- rep_ops$umap_fit(space = fit$space, dims = 1:5,
+fit <- rep_ops$pca_fit(matrix = norm, n_components = 5L, seed = 1L)
+map <- rep_ops$umap_fit(space = fit, dims = 1:5,
                          n_neighbors = 10L, seed = 41L)
 wb$staged()
 saved <- wb$keep(pca = fit$space, map = map$space_2d)
@@ -172,11 +172,11 @@ ids <- rownames(coords)
 nets <- wb$ops$scwbnetworks
 nn <- rep_ops$knn_neighbors(space = saved$pca, query_cells = ids,
   candidate_cells = ids, k = 21L, include_query = TRUE, backend = "rann_exact")
-g <- nets$graph_from_neighbors(neighbors = nn$neighbors, k = 20L,
+g <- nets$graph_from_neighbors(neighbors = nn, k = 20L,
   symmetrize = "union", weighting = "inverse_distance")
-cl <- nets$graph_communities(source = g$result, weight_attribute = "weight",
+cl <- nets$graph_communities(source = g, weight_attribute = "weight",
   resolution = 1.2, iterations = 2L, seed = 4L)
-clusters <- nets$communities_to_cells(memberships = cl$memberships, space = saved$pca)
+clusters <- nets$communities_to_cells(memberships = cl, space = saved$pca)
 p <- wb$plot(saved$map, color_by = clusters$clusters, labels = TRUE)
 ggplot2::ggsave("clusters.pdf", p, width = 7, height = 5)
 ```
@@ -184,10 +184,11 @@ ggplot2::ggsave("clusters.pdf", p, width = 7, height = 5)
 Pass a whole result collection to a supported named input. For example, use
 `space = fit` for the PCA fit above, `neighbors = nn` for graph construction,
 or `memberships = cl` for cell labels. Use `model = map` for UMAP projection. The first projection defaults to `projection.<fitted space ID>` with overwrite disabled. Give alternative projections distinct `space_id_out` values.
-Keep `source = g$result` explicit for a graph input.
+Use `source = g` for this ordinary undirected graph without bindings. For a directed graph, select `source = g$result` explicitly and check the operation's projection requirements. Choose the weight attribute and resolution deliberately.
 
-PCA accepts `matrix = norm` when `norm` is the collection returned by
-`matrix_log_normalize()`. A general association test can take the cell
+Use an explicit ID for imported matrices. The Seurat-style Wilcoxon tests
+accept `matrix = norm` after `matrix_log_normalize()` on gene counts.
+PeakVI requires peak counts and scVI requires gene counts. A general association test can take the cell
 labels collection as `a = labels`. Choose inputs such as pseudotime
 explicitly when the scientific meaning matters. See
 [`tools/collection_chain.R`](tools/collection_chain.R) for a runnable example.

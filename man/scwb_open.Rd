@@ -36,7 +36,7 @@ workspace unless requested. The first calculation starts a durable
 session, or continues the one explicitly resumed. Operations accept
 exact named arguments. Defaults are evaluated by scworkbench.
 
-A supported direct space, model or table input can accept a whole
+A supported matrix, space, model, table, graph, cell vector or cell vector family input can accept a whole
 output collection, for example \code{neighbors = nn} instead of
 \code{neighbors = nn$neighbors}. One output must satisfy the required role
 and contract and all others must be ruled out. For example, pass the whole PCA fit as \code{space = fit} to a neighbor search. On ambiguity, missing evidence
@@ -74,8 +74,8 @@ pass a single named output.
   \item{\code{wb$refresh(packs = character())}}{Activate additional packs and
     rebuild the operation functions. Reacquire previously captured functions.}
   \item{\code{wb$ops$namespace$operation(...)}}{Run an operation. Unqualified
-    operations appear under \code{core}. Pass individual output references
-    to subsequent calls. Outputs use exact names.}
+    operations appear under \code{core}. Pass a result collection to a supported
+    input or select an individual output reference. Outputs use exact names.}
 }
 }
 \section{Sessions and results}{
