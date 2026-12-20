@@ -15,6 +15,7 @@ g <- nets$graph_from_neighbors(neighbors=nn$neighbors,k=5L,symmetrize="union",we
 cl <- nets$graph_communities(source=g$result,weight_attribute="weight",resolution=1.2,iterations=2L,seed=4L)
 labels <- nets$communities_to_cells(memberships=cl$memberships,space="latent")
 stopifnot(inherits(try(wb$keys(g$result),silent=TRUE),"try-error"))
+stopifnot(inherits(try(wb$data(g$result), silent=TRUE), "try-error"))
 plan <- wb$plan_keep(graph=g$result, groups=labels$clusters)
 stopifnot(nrow(wb$handoff()$staged) == nrow(plan))
 extra <- plan$key[plan$output %in% c("memberships","communities","run_summary")]
@@ -40,6 +41,7 @@ stopifnot(identical(keys, wb$keys(x)), inherits(try(wb$edges(x$graph, 1L),silent
 f <- tempfile(fileext=".tsv.gz")
 wb$export(x$graph,f)
 edges <- read.delim(f)
+stopifnot(identical(wb$data(x$graph), wb$edges(x$graph)))
 d <- as.matrix(dist(z))
 stopifnot(nrow(edges)>0,all(edges$direction=="undirected"),
   max(abs(edges$distance-d[cbind(edges$source,edges$target)]))<1e-10,

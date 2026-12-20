@@ -36,3 +36,14 @@ quiet <- capture.output(g <- wb$guide("metadata_cell_vector", format = "list"))
 stopifnot(!length(quiet), is.call(g$call), is.character(g$call_text),
           length(g$outputs) > 0L, identical(g$outputs, g$interface$produces))
 wb$close()
+
+family_table <- getFromNamespace(".family_table", "scwbClient")
+paths <- scworkbench::wb_prim_space_path_family(rep("fit",2),c("a","b"),
+  1:2, c(1L,2L), c(3,5))
+stopifnot(identical(names(family_table(paths)), c("space_id","path_id","point","dim","value")))
+rel <- scworkbench::wb_prim_relation_family(c("b","a"),c("c1","c2"),
+  weight=c(NA_real_,0), distance=c(1,2))
+stopifnot(identical(family_table(rel), data.frame(key=c("b","a"),cell_id=c("c1","c2"),
+  weight=c(NA_real_,0),distance=c(1,2))))
+rel$weight <- 1
+stopifnot(inherits(try(family_table(rel),silent=TRUE),"try-error"))

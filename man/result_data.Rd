@@ -13,7 +13,8 @@ expected format without reading the data payload.
 
 \code{wb$data(ref)} retrieves the value for analysis. Pass the original
 reference directly as an input to other operations. The returned data
-are for use in R.
+are for use in R. This method never substitutes a reference for data.
+Use \code{wb$get(key)} or \code{wb$reopen(keys)} to retrieve references.
 \itemize{
   \item Observation and feature tables give a data frame.
   \item Cell vectors keep the stored values and use cell IDs as names.
@@ -27,8 +28,15 @@ are for use in R.
   gives a BPCells handle, features by cells. Use it while the client and
   its current workspace are open. Use core fragment-aware getters for a
   multi-fragment matrix.
-  \item Models and other complex outputs remain references. No model is
-  executed or deserialized. Inspect \code{wb$history(ref)} for provenance.
+  \item Projected paths give a data frame with key, point, x and y.
+  Group by key and order by point when drawing curves.
+  Space paths give space_id, path_id, point, dim and value.
+  Relations give key, cell_id and any recorded weight, value and distance.
+  \item Retained ordinary graphs give the same edge table as \code{wb$edges(ref)}
+  with its default edge limit. Keep a staged graph first.
+  \item Models and unsupported kinds raise an error with guidance.
+  Pass the model reference directly to operations. No model is executed
+  or deserialized. Inspect \code{wb$history(ref)} for provenance.
 }
 \code{wb$load(ref)} keeps its lower-level contract, including core primitives
 for staged results and retained artifacts.
@@ -37,7 +45,7 @@ for staged results and retained artifacts.
 expression or accessibility matrices it reads at most \code{n} features
 by \code{n} cells into a dense matrix. For tables, vectors and spaces it
 loads the value and displays the first \code{n} rows or elements. For
-complex results it returns the description.
+graphs, models and unsupported results it returns the description.
 
 \code{wb$edges(ref, max_edges = 1000000L)} reads retained ordinary graphs
 as edge_id, source, target, direction and recorded double precision weight

@@ -23,7 +23,7 @@ fit <- wb$ops$scwblatent$peakvi_fit(matrix="ref",n_latent=5L,n_layers=1L,n_hidde
 print(fit)
 summary_table <- wb$data(fit$fit_summary)
 stopifnot(is.data.frame(summary_table),identical(summary_table,wb$load(fit$fit_summary)$table),
-          identical(wb$data(fit$model),fit$model),
+          inherits(try(wb$data(fit$model), silent=TRUE), "try-error"),
           identical(wb$preview(fit$model),wb$describe(fit$model)))
 out <- tempfile(fileext=".tsv")
 wb$export(fit$fit_summary,out)

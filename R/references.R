@@ -13,7 +13,7 @@
 print.scwb_ref <- function(x, ...) {
   cat("<", x$kind, "> ", x$state, "  ", x$key, "\n", sep = "")
   if (x$state == "unresolved") cat("  Inspect wb$history(ref)\n")
-  else cat("  ", .result_format(x$kind), "  wb$data(ref)\n", sep = "")
+  else cat("  ", .result_format(x$kind), "  ", .data_hint(x, "ref"), "\n", sep = "")
   invisible(x)
 }
 
@@ -35,7 +35,7 @@ print.scwb_outputs <- function(x, ...) {
   for (n in names(x)) {
     ref <- x[[n]]
     cat("$", n, "  ", .result_format(ref$kind), "  ", ref$state, "  ", ref$key, "\n", sep = "")
-    cat("  wb$data(result[[", encodeString(n, quote = '"'), "]])\n", sep = "")
+    cat("  ", .data_hint(ref, paste0("result[[", encodeString(n, quote = '"'), "]]")), "\n", sep = "")
   }
   invisible(x)
 }

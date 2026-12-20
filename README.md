@@ -127,7 +127,21 @@ coords <- wb$data(saved$pca)
 wb$export(saved$pca, "coordinates.tsv.gz")
 ```
 
-For example, after a PeakVI fit, `wb$data(fit$fit_summary)` is a data frame ready for R. For a Leiden result, `wb$data(cl$clusters)` gives a vector named by cell ID. Spaces have cells in rows. A 2D space gives a table with cell_id, x and y. Other spaces give a matrix with cell IDs as row names. Registered single-fragment count matrices stay disk-backed. Models remain references. Use `?result_data` for preview limits and export options. Choose a new filename outside the bundle and session directories. Exporting does not retain a result in the bundle.
+For example, after a PeakVI fit, `wb$data(fit$fit_summary)` is a data frame ready for R. For a Leiden result, `wb$data(cl$clusters)` gives a vector named by cell ID. Spaces have cells in rows. A 2D space gives a table with cell_id, x and y. Other spaces give a matrix with cell IDs as row names. Registered single-fragment count matrices stay disk-backed. For a model, pass the reference directly to another operation. Calling `wb$data()` on a model gives an error with guidance. Use `?result_data` for preview limits and export options. Choose a new filename outside the bundle and session directories. Exporting does not retain a result in the bundle.
+
+For a projected trajectory, `wb$data()` returns one row per point. After a
+`slingshot_project` call saved in `projection`, draw each curve separately.
+
+```r
+curves <- wb$data(projection$curves)
+curves <- curves[order(curves$key, curves$point), ]
+ggplot2::ggplot(curves, ggplot2::aes(x, y, group = key)) + ggplot2::geom_path()
+```
+
+Use `wb$get(key)` or `wb$reopen(keys)` to request references explicitly.
+`wb$data()` returns data or explains why it cannot materialize the result.
+For a retained ordinary graph it returns the same edge table as `wb$edges()`.
+For other graph attributes and isolated nodes use the full graph through core.
 
 ## Find a next step and inspect the map
 

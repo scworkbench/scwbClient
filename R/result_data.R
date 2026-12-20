@@ -1,15 +1,38 @@
 # The lower-level load() preserves core primitives. data() presents the same
 # scientific value regardless of the reference's position in the lifecycle.
-.result_format <- function(kind) {
+.result_format <- function(kind, fallback = "no data binding") {
   switch(kind,
     obs_table = , feature_table = "data frame",
     cell_vector = "named vector",
     cell_vector_family = "long table or key-by-cell matrix",
     space = , space_2d = "cells by dimensions (cell_id, x, y for 2D)",
     matrix = "matrix handle (features by cells)",
-    model_ref = "model reference",
-    graph = "graph reference (wb$edges after retention)",
-    "reference")
+    path_2d_family = "data frame (key, point, x, y)",
+    space_path_family = "data frame (space_id, path_id, point, dim, value)",
+    relation_family = "data frame (key, cell_id and recorded measures)",
+    model_ref = "model input only",
+    graph = "edge table after retention",
+    fallback)
+}
+
+.data_hint <- function(x, arg) {
+  method <- if (x$state == "unresolved") "history" else if (
+    x$kind == "model_ref" || (x$kind == "graph" && x$state != "retained") ||
+    is.null(.result_format(x$kind, NULL))) "describe" else "data"
+  paste0("wb$", method, "(", arg, ")")
+}
+
+.family_table <- function(p) {
+  cols <- switch(p$kind,
+    path_2d_family = c("key", "point", "x", "y"),
+    space_path_family = c("space_id", "path_id", "point", "dim", "value"),
+    relation_family = c("key", "cell_id", Filter(function(k) !is.null(p[[k]]),
+      c("weight", "value", "distance"))))
+  values <- lapply(cols, function(k) p[[k]])
+  if (!length(cols) || any(vapply(values, is.null, logical(1))) ||
+      length(unique(lengths(values))) != 1L)
+    .abort("Missing or unequal columns in ", p$kind, ". Inspect wb$load(ref).")
+  as.data.frame(stats::setNames(values, cols), row.names = NULL, stringsAsFactors = FALSE)
 }
 
 .describe_result <- function(ctx, ref) {
@@ -57,15 +80,24 @@
     }
     return(data.frame(key = p$key, cell_id = p$cell_id, value = p$value))
   }
-  # Models and complex results stay opaque. Never deserialize a model here.
-  x
+  if (x$kind %in% c("path_2d_family", "space_path_family", "relation_family"))
+    return(.family_table(.load_resolved(ctx, x)))
+  if (x$kind == "graph") {
+    if (x$state != "retained")
+      .abort("Keep the graph first with saved <- wb$keep(graph = ref), then use wb$edges(saved$graph).")
+    return(.edges(ctx, x))
+  }
+  if (x$kind == "model_ref")
+    .abort("Models have no data table. Pass the reference directly to an operation or inspect wb$history(ref).")
+  .abort("No data binding for ", x$kind, ". Inspect wb$describe(ref) and wb$load(ref).")
 }
 
 .preview_result <- function(ctx, ref, n) {
   if (!is.numeric(n) || length(n) != 1L || !is.finite(n) ||
       n < 1 || n > 100 || n != floor(n)) .abort("Choose a preview size from 1 to 100.")
+  if (inherits(ref, "scwb_ref") && (ref$kind %in% c("model_ref", "graph") ||
+      is.null(.result_format(ref$kind, NULL)))) return(.describe_result(ctx, ref))
   d <- .result_data(ctx, ref)
-  if (inherits(d, "scwb_ref")) return(.describe_result(ctx, d))
   if (ref$kind == "matrix" || (ref$kind == "cell_vector_family" && is.matrix(d))) {
     i <- seq_len(min(nrow(d), n))
     j <- seq_len(min(ncol(d), n))
@@ -86,8 +118,7 @@
   path <- file.path(dest, basename(path))
   if (file.exists(path) || .text(Sys.readlink(path))) .abort("Destination exists. Choose a new path.")
   if (x$kind == "matrix") .abort("Use wb$data(ref) to read a matrix handle and select a subset.")
-  d <- if (x$kind == "graph") .edges(ctx, x) else .result_data(ctx, x)
-  if (inherits(d, "scwb_ref")) .abort("Only flat results can be exported. Inspect wb$describe(ref).")
+  d <- .result_data(ctx, x)
   if (x$kind == "cell_vector")
     d <- data.frame(cell_id = names(d), value = unname(d), stringsAsFactors = FALSE)
   if (is.matrix(d) && x$kind == "cell_vector_family")
