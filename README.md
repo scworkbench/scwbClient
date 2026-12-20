@@ -183,8 +183,14 @@ ggplot2::ggsave("clusters.pdf", p, width = 7, height = 5)
 
 Pass a whole result collection to a supported named input. For example, use
 `space = fit` for the PCA fit above, `neighbors = nn` for graph construction,
-or `memberships = cl` for cell labels. Use `model = map` for UMAP projection. Give the projection its own `space_id_out` to preserve the original map.
+or `memberships = cl` for cell labels. Use `model = map` for UMAP projection. The first projection defaults to `projection.<fitted space ID>` with overwrite disabled. Give alternative projections distinct `space_id_out` values.
 Keep `source = g$result` explicit for a graph input.
+
+PCA accepts `matrix = norm` when `norm` is the collection returned by
+`matrix_log_normalize()`. A general association test can take the cell
+labels collection as `a = labels`. Choose inputs such as pseudotime
+explicitly when the scientific meaning matters. See
+[`tools/collection_chain.R`](tools/collection_chain.R) for a runnable example.
 
 Core checks each candidate before execution. Exactly one must qualify and all
 others must be ruled out. A display map cannot stand in for the latent space.

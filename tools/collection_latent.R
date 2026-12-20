@@ -50,7 +50,7 @@ reject(project(fit,fit),"incompatible")
 nn <- neighbors(fit)
 nn2 <- neighbors(fit$space)
 stopifnot(identical(binding(nn$neighbors),binding(nn2$neighbors)))
-a <- project(map,fit,"inferred.map")
+a <- ops$umap_transform(model=map,in_space=fit,dims=1:5)
 b <- project(map$model,fit$space,"explicit.map")
 stopifnot(identical(binding(a$space_2d)[c("model","in_space")],binding(b$space_2d)[c("model","in_space")]),
           identical(binding(a$space_2d)$model$output,"model"))
