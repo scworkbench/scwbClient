@@ -183,7 +183,7 @@ ggplot2::ggsave("clusters.pdf", p, width = 7, height = 5)
 
 Pass a whole result collection to a supported named input. For example, use
 `space = fit` for the PCA fit above, `neighbors = nn` for graph construction,
-or `memberships = cl` for cell labels. Use `model = map` for UMAP projection.
+or `memberships = cl` for cell labels. Use `model = map` for UMAP projection. Give the projection its own `space_id_out` to preserve the original map.
 Keep `source = g$result` explicit for a graph input.
 
 Core checks each candidate before execution. Exactly one must qualify and all

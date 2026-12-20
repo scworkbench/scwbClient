@@ -17,7 +17,7 @@ ops <- wb$ops$scwbrepresentation
 binding <- function(x) wb$history(x)$run$inputs$user_inputs
 neighbors <- function(space) ops$knn_neighbors(space=space, query_cells=ids,
     candidate_cells=ids,k=6L,include_query=TRUE,backend="rann_exact")
-project <- function(model,space) ops$umap_transform(model=model,in_space=space,dims=1:5)
+project <- function(model,space,id="unused") ops$umap_transform(model=model,in_space=space,dims=1:5,space_id_out=id)
 reject <- function(expr, expected) {
   before <- wb$staged()
   sessions <- wb$sessions()
@@ -50,9 +50,9 @@ reject(project(fit,fit),"incompatible")
 nn <- neighbors(fit)
 nn2 <- neighbors(fit$space)
 stopifnot(identical(binding(nn$neighbors),binding(nn2$neighbors)))
-a <- project(map,fit)
-b <- project(map$model,fit$space)
-stopifnot(identical(binding(a$space_2d),binding(b$space_2d)),
+a <- project(map,fit,"inferred.map")
+b <- project(map$model,fit$space,"explicit.map")
+stopifnot(identical(binding(a$space_2d)[c("model","in_space")],binding(b$space_2d)[c("model","in_space")]),
           identical(binding(a$space_2d)$model$output,"model"))
 if (!fresh) {
   saved <- wb$keep(space=fit$space,space_2d=map$space_2d,model=map$model,.warn=FALSE)
