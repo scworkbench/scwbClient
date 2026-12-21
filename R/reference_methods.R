@@ -1,0 +1,52 @@
+# The weak reference points to the exact open client, never a path that
+# could be rebound to a different handle. It is empty after serialization.
+.ref_client <- function(x) {
+  link <- attr(x, "client", exact = TRUE)
+  ctx <- if (!is.null(link)) rlang::wref_key(link)
+  if (is.null(ctx) || !identical(x$owner, ctx$owner))
+    .abort("The original client is unavailable. Reopen retained results with wb$get(key) or wb$reopen(saved_keys).")
+  .open(ctx)
+  ctx
+}
+
+.ref_capabilities <- function(ctx, ref) {
+  if (ref$state == "unresolved") return(c("methods", "history"))
+  current <- if (ref$state == "staged" && !identical(ref$scope, ctx$s$session_id))
+    .resolve(ctx, ref) else ref
+  graph <- current$kind == "graph"
+  readable <- if (graph) current$state == "retained" else
+    current$kind != "model_ref" && !is.null(.result_format(current$kind, NULL))
+  c("methods", "describe", "history", "preview",
+    if (readable) "data",
+    if (graph && readable) "edges",
+    if (!ctx$read_only && current$state == "staged") "keep",
+    names(.axis_methods(ctx, ref)))
+}
+
+# Bind only the reference and method name, even for an extracted method.
+# Resolve ownership and lifecycle again when the method is actually called.
+.ref_method <- function(ref, name) {
+  force(ref)
+  force(name)
+  switch(name,
+    methods = function() .ref_capabilities(.ref_client(ref), ref),
+    describe = function() .describe_result(.ref_client(ref), ref),
+    history = function() .history(.ref_client(ref), ref),
+    preview = function(n = 6L) .preview_result(.ref_client(ref), ref, n),
+    data = function() .result_data(.ref_client(ref), ref),
+    edges = function(max_edges = 1000000L) .edges(.ref_client(ref), ref, max_edges),
+    keep = function(.prefix = NULL, .description = NULL, .include = character(), .warn = TRUE) {
+      retained <- .keep(.ref_client(ref), list(ref), .prefix, .description, .include, .warn)
+      unclass(retained)[[1L]]
+    },
+    function(...) .axis_methods(.ref_client(ref), ref)[[name]](...))
+}
+
+`$.scwb_ref` <- function(x, name) {
+  if (exists(name, envir = x, inherits = FALSE)) return(x[[name]])
+  available <- .ref_capabilities(.ref_client(x), x)
+  if (!name %in% available)
+    .abort("No $", name, " method for this ", x$kind, " reference. Available methods: ",
+           paste(available, collapse = ", "), ".")
+  .ref_method(x, name)
+}

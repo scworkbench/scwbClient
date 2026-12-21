@@ -5,6 +5,7 @@
   x <- list2env(list(owner = ctx$owner, scope = scope, run = run, output = output,
                      kind = kind, state = state, operation = operation, storage = storage, id = id,
                      key = .key(scope, run, output)), parent = emptyenv())
+  attr(x, "client") <- rlang::new_weakref(ctx)
   class(x) <- "scwb_ref"
   lockEnvironment(x, bindings = TRUE)
   x
@@ -23,7 +24,15 @@ print.scwb_ref <- function(x, ...) {
 # the collection class there, while keeping direct lookups strictly named.
 as.list.scwb_outputs <- function(x, ...) unclass(x)
 
-`$.scwb_outputs` <- function(x, name) x[[name]]
+`$.scwb_outputs` <- function(x, name) {
+  # An actual output always has priority, including an output named keep.
+  if (name == "keep" && !name %in% names(x) && length(x)) {
+    force(x)
+    return(function(.prefix = NULL, .description = NULL, .include = character(), .warn = TRUE)
+      .keep(.ref_client(unclass(x)[[1L]]), unclass(x), .prefix, .description, .include, .warn))
+  }
+  x[[name]]
+}
 
 `[[.scwb_outputs` <- function(x, i, ...) {
   if (!.text(i) || !i %in% names(x))

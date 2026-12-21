@@ -10,5 +10,5 @@ Description: Builds callable scientific functions from activated operation packs
 License: MIT + file LICENSE
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
-Imports: processx, ps, scworkbench (>= 0.1.14), stats, utils
+Imports: rlang (>= 1.0.0), processx, ps, scworkbench (>= 0.1.14), stats, utils
 Suggests: BPCells, DBI, ggplot2 (>= 3.4.0)
