@@ -21,7 +21,7 @@ fit <- ops$pca_fit(matrix=norm$matrix,n_components=8L,seed=1L)
 print(wb$suggest(fit$space))
 suggest <- wb$suggest(fit$space,"neighbour")
 stopifnot(suggest$operation[1]=="scwbrepresentation::knn_neighbors",
-          grepl("query_cells",suggest$required_params[1]))
+          !grepl("query_cells",suggest$required_params[1]))
 guide <- wb$guide("umap_fit",fit$space)
 print(guide$call)
 stopifnot(identical(eval(guide$call[[2L]])$key,fit$space$key))

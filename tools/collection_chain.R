@@ -19,10 +19,8 @@ norm <- op$matrix_log_normalize(matrix = "rna", output_matrix_id = "logrna")
 fit <- op$pca_fit(matrix = norm, n_components = 5L, seed = 1L)
 latent <- fit$space
 stopifnot(identical(latent$cells(), ids), identical(norm$matrix$cells(), ids))
-nn <- op$knn_neighbors(space = fit, query_cells = latent$cells(),
-  candidate_cells = ids, k = 6L, include_query = TRUE, backend = "rann_exact")
-graph <- op$graph_from_neighbors(neighbors = nn, k = 5L,
-  symmetrize = "union", weighting = "inverse_distance")
+nn <- op$knn_neighbors(space = fit, k = 5L)
+graph <- op$graph_from_neighbors(neighbors = nn)
 groups <- op$graph_communities(source = graph, weight_attribute = "weight",
   resolution = 1.2, iterations = 2L, seed = 4L)
 labels <- op$communities_to_cells(memberships = groups, space = fit)

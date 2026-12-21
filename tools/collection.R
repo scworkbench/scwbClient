@@ -25,7 +25,7 @@ reject <- function(expr, pattern) {
 }
 if (!fresh) {
   nn <- wb$ops$scwbrepresentation$knn_neighbors(space="latent",query_cells=ids,
-    candidate_cells=ids,k=6L,include_query=TRUE,backend="rann_exact")
+    candidate_cells=ids,k=6L,backend="rann_exact")
 } else {
   keys <- readRDS(paste0(path,".rds"))
   nn <- wb$reopen(keys)

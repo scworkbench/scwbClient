@@ -35,12 +35,12 @@ if (stage == "continue") {
   tab <- wb$staged()
   space <- wb$get(tab$key[tab$output=="space"])
   knn <- wb$ops$scwbrepresentation$knn_neighbors
-  # The entire candidate population is removed. Check error propagation and recovery.
-  err <- tryCatch(knn(space=space,query_cells="all",k=5L),error=identity)
+  # Request more neighbors than available. Check error propagation and recovery.
+  err <- tryCatch(knn(space=space,k=80L),error=identity)
   stopifnot(inherits(err,"scwb_client_error"),inherits(err$parent,"error"),
-            grepl("Candidate axis is empty",conditionMessage(err)),wb$summary()$paused)
+            grepl("Reduce k",conditionMessage(err)),wb$summary()$paused)
   wb$resume()
-  nn <- knn(space=space,query_cells="all",k=6L,include_query=TRUE)
+  nn <- knn(space=space,query_cells="all",k=6L)
   plan <- wb$plan_keep(space, nn$neighbors)
   stopifnot(sum(plan$selected) == 2, any(plan$output == "neighbor_distance" & !plan$selected))
   saved <- wb$keep(space, nn$neighbors, .include = plan$key[plan$output == "neighbor_distance"])

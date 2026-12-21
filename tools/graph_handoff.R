@@ -9,7 +9,7 @@ invisible(scworkbench::wb_add_space(b,"latent",z))
 scworkbench::wb_close_bundle(b)
 wb <- scwb_open(path, packs=c("scwbRepresentation","scwbNetworks"))
 nn <- wb$ops$scwbrepresentation$knn_neighbors(space="latent",query_cells=ids,
-  candidate_cells=ids,k=6L,include_query=TRUE,backend="rann_exact")
+  candidate_cells=ids,k=6L,backend="rann_exact")
 nets <- wb$ops$scwbnetworks
 g <- nets$graph_from_neighbors(neighbors=nn$neighbors,k=5L,symmetrize="union",weighting="inverse_distance")
 cl <- nets$graph_communities(source=g$result,weight_attribute="weight",resolution=1.2,iterations=2L,seed=4L)

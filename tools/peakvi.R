@@ -50,7 +50,7 @@ print(wb$load(retained$projection_summary)$table[,c("model_device","observed_lat
 stopifnot(identical(dim(p),c(20L,5L)),all(is.finite(p)))
 cat("PASS projection\n")
 nn <- wb$ops$scwbrepresentation$knn_neighbors(space=wb$get(saved$space$key),query_cells=ref,candidate_cells=ref,
-                                               k=6L,include_query=TRUE)
+                                               k=6L)
 stopifnot(nrow(wb$load(nn$neighbors)$table)==480L)
 wb$close()
 cat("PASS PeakVI -> R neighbour search\n")

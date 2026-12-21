@@ -15,7 +15,7 @@ writeLines(c(
   'wb <- scwbClient::scwb_open(path, packs="scwbRepresentation")',
   'ids <- paste0("c",1:400)',
   'nn <- wb$ops$scwbrepresentation$knn_neighbors(space="latent",query_cells=ids,',
-  '  candidate_cells=ids,k=8L,include_query=TRUE,backend="rann_exact")',
+  '  candidate_cells=ids,k=8L,backend="rann_exact")',
   'saved <- wb$keep(members=nn$neighbors)',
   'wb$close()',
   'writeLines(saved$members$key,paste0(path,".key"))'), script)

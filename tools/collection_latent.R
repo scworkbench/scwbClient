@@ -16,7 +16,7 @@ wb <- open()
 ops <- wb$ops$scwbrepresentation
 binding <- function(x) wb$history(x)$run$inputs$user_inputs
 neighbors <- function(space) ops$knn_neighbors(space=space, query_cells=ids,
-    candidate_cells=ids,k=6L,include_query=TRUE,backend="rann_exact")
+    candidate_cells=ids,k=6L,backend="rann_exact")
 project <- function(model,space,id="unused") ops$umap_transform(model=model,in_space=space,dims=1:5,space_id_out=id)
 reject <- function(expr, expected) {
   before <- wb$staged()

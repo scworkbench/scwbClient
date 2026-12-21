@@ -28,7 +28,7 @@ timed <- function(label, expr) {
   value
 }
 n <- timed("neighbors",w$ops$scwbrepresentation$knn_neighbors(space="latent",
-  query_cells=ids,candidate_cells=ids,k=21L,include_query=TRUE,backend="rann_exact"))
+  query_cells=ids,candidate_cells=ids,k=21L,backend="rann_exact"))
 g <- timed("graph",w$ops$scwbnetworks$graph_from_neighbors(neighbors=n,k=20L,
   symmetrize="union",weighting="inverse_distance"))
 saved <- timed("retain",w$keep(graph=g$result,.warn=FALSE))
