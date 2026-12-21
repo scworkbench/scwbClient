@@ -124,7 +124,9 @@ pass a single named output.
     space is a data frame with cell identifiers and coordinates. Higher
     dimensional spaces are matrices. Multi-fragment matrices may require
     the core fragment-aware getters.}
-  \item{\code{wb$history(ref = NULL)}}{Run history or provenance of one reference.}
+  \item{\code{wb$schema(method = NULL)}}{Inspect return shapes with \link{scwb_schema}.}
+  \item{\code{wb$history(ref = NULL)}}{Run history data frame, or details of one
+    reference including \code{wb$history(ref)$run$params}.}
   \item{\code{wb$capsule(name, inputs, script, outputs, purpose, rationale, catalog_review, ...)}}{Register custom figures, tables or reports from retained references or keys. See \link{capsule}.}
   \item{\code{wb$decide(title, rationale, evidence, decided_by, ...)}}{Register
     an immutable decision capsule after retention. See \link{decisions}.}

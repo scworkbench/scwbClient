@@ -50,6 +50,23 @@ the scientific \code{rationale}, the underlying registry rationale in
 parameters including \code{evidence_keys}. It also includes
 \code{inputs}, \code{relationships} and verified plain-text and Markdown
 \code{reports}. Read a client-created report with \code{$reports$decision}.
+
+\code{wb$decision(id)$inputs} is a data frame with one row per binding.
+Columns in order are \code{input_order} (integer starting at one), then
+\code{input_name}, \code{entity_kind}, \code{entity_id}, \code{content_sha256},
+\code{content_identity_scheme} and \code{observed_identity_json} (character).
+Use the labels in row order to index the named list of retained keys.
+\preformatted{
+entry <- wb$decision(id)
+bindings <- entry$inputs
+nrow(bindings)
+hashes <- setNames(bindings$content_sha256, bindings$input_name)
+evidence <- unlist(entry$fields$evidence_keys[bindings$input_name], use.names = TRUE)
+}
+Inspect types with \code{scwb_schema("decision")$inputs$columns}.
+The record's \code{capsule_id}, \code{supersedes} and \code{superseded_by}
+identify the decision, predecessor and successor. Absent links are \code{NA}.
+
 \code{wb$review_decisions()} returns pending rows for later retained outputs
 with the same operation, output, primitive and nonempty set of named input
 entities. Parameters may differ. Times are compared to second precision.

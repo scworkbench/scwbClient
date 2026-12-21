@@ -226,6 +226,7 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$reopen <- function(keys) .reopen(ctx, keys)
   wb$edges <- function(ref, max_edges = 1000000L) .edges(ctx, ref, max_edges)
   wb$history <- function(ref = NULL) .history(ctx, ref)
+  wb$schema <- scwb_schema
   wb$load <- function(ref) .load(ctx, ref)
   wb$data <- function(ref) .result_data(ctx, ref)
   wb$describe <- function(ref) .describe_result(ctx, ref)

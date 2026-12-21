@@ -105,9 +105,27 @@ evidence labels, keys and bindings. Comparing titles and rationale alone can
 miss a change in evidence. A retry of a revision also works with the original
 predecessor ID while that revision remains current.
 
+### Read evidence in recorded order
+
 Read the reason directly from `wb$decisions()$rationale`. For one decision,
 `wb$decision(id)$fields` contains the recorded arguments, including
-`evidence_keys`. Use `wb$decision(id)$inputs` for the bound entities.
+`evidence_keys`. The `wb$decision(id)$inputs` data frame has one row per binding,
+in one-based `input_order`. The remaining columns are `input_name`,
+`entity_kind`, `entity_id`, `content_sha256`, `content_identity_scheme` and
+`observed_identity_json` (all character). Count bindings with `nrow()`.
+
+```r
+entry <- wb$decision(choice$capsule_id)
+bindings <- entry$inputs
+hashes <- setNames(bindings$content_sha256, bindings$input_name)
+evidence <- unlist(entry$fields$evidence_keys[bindings$input_name], use.names = TRUE)
+names(hashes)                       # "pca" "display"
+wb$get(evidence[["pca"]])           # reopen by retained key
+```
+
+`entry$capsule_id` identifies this decision. `entry$supersedes` and
+`entry$superseded_by` give adjacent decision IDs or `NA`. Read each
+revision separately because its evidence labels and count can change.
 
 ### Review possible changes to decision evidence
 
@@ -191,7 +209,31 @@ ggplot2::ggplot(curves, ggplot2::aes(x, y, group = key)) + ggplot2::geom_path()
 Use `wb$get(key)` or `wb$reopen(keys)` to request references explicitly.
 `wb$data()` returns data or explains why it cannot materialize the result.
 For a retained ordinary graph it returns the same edge table as `wb$edges()`.
-Use `ref$attributes()` for graph attributes and `ref$nodes()` for all node IDs, including isolates.
+
+### Inspect return shapes
+
+Use `scwb_schema()` without a bundle or `wb$schema("decision")$inputs$columns`
+on a client. This separate example assumes a graph built with `k = 5L` and
+inverse distance weighting, saved with `graphs <- wb$keep(network = g$result)`.
+
+```r
+ref <- graphs$network
+ref$key                            # retained key for wb$get()
+params <- wb$history(ref)$run$params
+params$k                           # 5L
+params$weighting                   # "inverse_distance"
+edges <- wb$edges(ref)             # edge_id, source, target, direction, weight, distance
+nrow(edges)
+```
+
+`network` names the reference in the returned collection. Edge attributes
+after `direction` depend on the graph. Use `ref$attributes()` for graph attributes
+and `ref$nodes()` for all node IDs, including isolates.
+
+For cell assignments returned by
+`communities_to_cells`, `labels <- wb$data(clusters$clusters)` gives
+character labels such as `"community.000001"` named by cell ID. Use
+`table(labels)` on the original labels to count cells per community.
 
 ## Find a next step and inspect the map
 
