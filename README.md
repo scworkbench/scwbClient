@@ -42,7 +42,7 @@ latent$preview(n = 3L)
 map <- rep_ops$umap_fit(space = fit, dims = 1:5,
                          n_neighbors = 10L, seed = 41L)
 wb$staged()
-saved <- wb$keep(pca = fit$space, map = map$space_2d)
+saved <- wb$keep(pca = fit$space, map = map$space_2d, normalized = norm$matrix)
 wb$receipt()
 map_key <- saved$map$key
 ```
@@ -55,12 +55,30 @@ The functions on `wb` also accept references. For example, `wb$data(latent)` and
 
 ## Register a custom figure, table or report
 
-Once you have rendered the files, use a writable client with no active
-session. Pass retained inputs directly. Publish staged inputs with
-`wb$keep()` first. Supply your actual catalog review in `review`. See
-`help("capsule", package = "scwbClient")` for its fields and a report example.
+Use retained inputs and a writable client with no active session. The
+example continues the map above in a fresh working directory. Render the
+files before registration. For your own figure, inspect the available
+operations and supply your own catalog review. See
+`help("capsule", package = "scwbClient")` for the fields.
 
 ```r
+wb$search("map")
+stopifnot(!any(file.exists(c("render.R", "map.png", "map.tsv"))))
+review <- list(
+  catalog_identity = "scworkbench.operation_catalog",
+  catalog_version = as.character(packageVersion("scworkbench")),
+  reviewed_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
+  decision = "retain_as_capsule"
+)
+writeLines(c(
+  'xy <- wb$data(saved$map)',
+  'stopifnot(nrow(xy) == length(saved$pca$cells()))',
+  'png("map.png")',
+  'plot(xy$x, xy$y, asp = 1, main = "Map of the retained projection")',
+  'dev.off()',
+  'write.table(xy, "map.tsv", sep = "\t", row.names = FALSE, quote = FALSE)'
+), "render.R")
+source("render.R")
 cap <- wb$capsule(
   name = "Map and coordinates",
   inputs = list(map = saved$map, projection = saved$pca$key),
@@ -75,6 +93,7 @@ cap <- wb$capsule(
   catalog_review = review
 )
 cap$inputs
+stopifnot(identical(cap$inputs$input_name, c("map", "projection")))
 ```
 
 You can also pass `inputs = saved` in the same client. To register later,
@@ -225,10 +244,13 @@ For a retained ordinary graph it returns the same edge table as `wb$edges()`.
 ### Inspect return shapes
 
 Use `scwb_schema()` without a bundle or `wb$schema("decision")$inputs$columns`
-on a client. This separate example assumes a graph built with `k = 5L` and
-inverse distance weighting, saved with `graphs <- wb$keep(network = g$result)`.
+on a client. Build a weighted graph from the retained coordinates.
 
 ```r
+nn <- wb$ops$knn_neighbors(space = saved$pca, k = 5L)
+network <- wb$ops$graph_from_neighbors(neighbors = nn$neighbors, k = 5L,
+                                       symmetrize = "union", weighting = "inverse_distance")
+graphs <- wb$keep(network = network$result)
 ref <- graphs$network
 ref$key                            # retained key for wb$get()
 params <- wb$history(ref)$run$params
@@ -286,10 +308,15 @@ choose the space whose selected cells match the nodes exactly. With the
 Networks and Statistics packs active, use the same vector for both calls.
 
 ```r
+wb$activate("scwbStatistics")
+groups <- wb$ops$graph_communities(source = ref, weight_attribute = "weight",
+                                    resolution = 1, iterations = 2L, seed = 4L)
 labels <- wb$ops$communities_to_cells(memberships = groups$memberships,
-                                      space = fit$space)$clusters
+                                      space = saved$pca)$clusters
 wb$plot(saved$map, color_by = labels, labels = TRUE)
-markers <- wb$ops$markers_wilcox_seurat(matrix = norm$matrix, clusters = labels)
+markers <- wb$ops$markers_wilcox_seurat(matrix = saved$normalized, clusters = labels)
+review_results <- wb$keep(labels = labels, markers = markers$markers,
+                          memberships = groups$memberships)
 ```
 
 If you supply the membership table or the graph community result directly,
