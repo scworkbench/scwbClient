@@ -11,7 +11,7 @@ scwb_open(path, packs = character(), workspace_root = NULL,
 }
 \arguments{
   \item{path}{Directory of an existing scworkbench bundle.}
-  \item{packs}{Installed operation pack package names to activate. Packs
+  \item{packs}{Trusted installed pack package names or exact operation namespaces to activate. Packs
     already activated in this R process remain available.}
   \item{workspace_root}{Directory for durable sessions, outside the bundle.
     Defaults to the bundle path with \code{.sessions} appended.}
@@ -78,7 +78,7 @@ pass a single named output.
     Use a key with \code{wb$get()} or an imported matrix or space ID directly.
     Type matching alone does not guarantee scientific or lifecycle compatibility.}
   \item{\code{wb$help(operation)}}{Print a signature and return the core interface invisibly.}
-  \item{\code{wb$activate(...)}}{Activate trusted installed packs by package name and refresh callable handles. See \link{discovery}.}
+  \item{\code{wb$activate(...)}}{Activate trusted installed packs by package name or exact namespace and refresh callable handles. See \link{discovery}.}
   \item{\code{wb$refresh(packs = character())}}{Activate additional packs and
     rebuild the operation functions. Reacquire previously captured functions.}
   \item{\code{wb$ops$namespace$operation(...)}}{Run an operation. Unqualified
