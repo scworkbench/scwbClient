@@ -235,6 +235,23 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
     .retention_plan(ctx, list(...), .include)$plan
   wb$keep <- function(..., .prefix = NULL, .description = NULL, .include = character(), .warn = TRUE)
     .keep(ctx, list(...), .prefix, .description, .include, .warn)
+  wb$capsule <- function(name, inputs, script, outputs, purpose, rationale, catalog_review,
+                         description = NULL, parameters = list(), command = NULL, runtime = list(),
+                         executed_at = NULL, created_by = NULL, language = NULL, family_hint = NULL,
+                         relationships = list(), limitations = list()) {
+    .writable(ctx)
+    .check_catalog(ctx)
+    if (!is.null(ctx$s))
+      .abort("Finish the active session with wb$keep() before registering a capsule.")
+    if (any(family_hint %in% c("decision_note", "decision_review")))
+      .abort("For decisions use wb$decide() or wb$resolve_decision().")
+    bindings <- .capsule_inputs(ctx, inputs)
+    scworkbench::wb_capsule_register(ctx$b, name = name, inputs = bindings, script = script,
+      outputs = outputs, purpose = purpose, rationale = rationale, catalog_review = catalog_review,
+      description = description, parameters = parameters, command = command, runtime = runtime,
+      executed_at = executed_at, created_by = created_by, language = language,
+      family_hint = family_hint, relationships = relationships, limitations = limitations)
+  }
   wb$decide <- function(title, rationale, evidence, decided_by, alternatives = NULL,
                         uncertainty = NULL, recorded_by = decided_by, decided_at = NULL,
                         correction_of = NULL, supersedes = NULL)

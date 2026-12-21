@@ -63,7 +63,7 @@
       !identical(keys[[review$evidence]], review$original))
     .abort("Cannot recover the original evidence. Use wb$decide() with full evidence and supersedes.")
   for (i in seq_len(nrow(ins))) {
-    ref <- .decision_ref(ctx, keys[[ins$input_name[i]]])
+    ref <- .retained_ref(ctx, keys[[ins$input_name[i]]])
     if (ref$id != ins$entity_id[i] || ref$storage != ins$entity_kind[i])
       .abort("Recorded evidence key disagrees with the decision binding.")
   }

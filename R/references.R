@@ -175,3 +175,23 @@ print.scwb_outputs <- function(x, ...) {
   }
   scworkbench::wb_prov_run_details(ctx$b, ref$run, snapshot_id = ref$scope)
 }
+
+.retained_ref <- function(ctx, x) {
+  if (.text(x)) x <- .get_ref(ctx, x)
+  ref <- .resolve(ctx, x)
+  if (ref$state != "retained")
+    .abort("Evidence must be retained. Use wb$keep() first.")
+  ref
+}
+
+.capsule_inputs <- function(ctx, inputs) {
+  labels <- names(inputs)
+  if (!(is.list(inputs) || is.character(inputs)) || !is.null(dim(inputs)) ||
+      !length(inputs) || is.null(labels) || anyNA(labels) || anyDuplicated(labels) ||
+      any(!nzchar(trimws(labels))) || any(grepl("[[:cntrl:]]", labels)))
+    .abort("Supply uniquely named retained references or keys as inputs.")
+  lapply(as.list(inputs), function(x) {
+    ref <- .retained_ref(ctx, x)
+    scworkbench::wb_ref_entity(ref$storage, ref$id)
+  })
+}

@@ -30,21 +30,13 @@
 
 .revision_suffix <- function(id) paste0(" [revision of ", id, "]")
 
-.decision_ref <- function(ctx, x) {
-  if (.text(x)) x <- .get_ref(ctx, x)
-  ref <- .resolve(ctx, x)
-  if (ref$state != "retained")
-    .abort("Decision evidence must be retained. Use wb$keep() first.")
-  ref
-}
-
 .decisions <- function(ctx, for_result = NULL, include_history = FALSE) {
   if (!isTRUE(include_history) && !isFALSE(include_history))
     .abort("include_history must be TRUE or FALSE.")
   rows <- .decision_rows(ctx)
   if (!include_history) rows <- rows[is.na(rows$superseded_by), , drop = FALSE]
   if (!is.null(for_result)) {
-    ref <- .decision_ref(ctx, for_result)
+    ref <- .retained_ref(ctx, for_result)
     rows <- rows[vapply(rows$capsule_id, function(id) {
       inputs <- scworkbench::wb_capsule_inputs(ctx$b, id)
       kinds <- if (ref$kind == "model_ref") c("artifact", "model") else ref$storage
@@ -128,7 +120,7 @@
   if (inherits(evidence, "scwb_ref") || .text(evidence)) evidence <- list(evidence)
   if (!is.list(evidence) || !length(evidence))
     .abort("Supply at least one retained result as evidence.")
-  refs <- lapply(as.list(evidence), function(x) .decision_ref(ctx, x))
+  refs <- lapply(as.list(evidence), function(x) .retained_ref(ctx, x))
   keys <- vapply(refs, function(x) x$key, "")
   if (anyDuplicated(keys)) .abort("Repeated decision evidence.")
   labels <- names(refs)

@@ -53,6 +53,35 @@ For one staged result, `kept <- latent$keep()` returns a retained reference. To 
 
 The functions on `wb` also accept references. For example, `wb$data(latent)` and `latent$data()` read the same values. Core evaluates omitted defaults and validates the operation. Input suggestions match declared types only. They cannot establish that a method is scientifically appropriate.
 
+## Register a custom figure, table or report
+
+Once you have rendered the files, use the same writable client after
+`wb$keep()`. Supply your actual catalog review in `review`. See
+`help("capsule", package = "scwbClient")` for its fields and a report example.
+
+```r
+cap <- wb$capsule(
+  name = "Map and coordinates",
+  inputs = list(map = saved$map, projection = saved$pca$key),
+  script = "render.R",
+  outputs = list(
+    plot = list(path = "map.png", role = "figure", media_type = "image/png"),
+    coordinates = list(path = "map.tsv", role = "table",
+                       media_type = "text/tab-separated-values")
+  ),
+  purpose = "custom_visualization",
+  rationale = "Pair the study-specific map with its coordinate table.",
+  catalog_review = review
+)
+cap$inputs
+```
+
+You can also pass `inputs = saved` in the same client. To register later,
+save the named vector from `wb$keys(saved)` and pass it as `inputs` after
+reopening the same bundle. Registration copies existing files and binds
+the declared results. It does not execute the script or verify which inputs
+it used.
+
 ## Record why a result was chosen
 
 Use `wb$decide()` after keeping consequential results. It binds a report to
