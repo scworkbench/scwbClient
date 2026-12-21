@@ -21,7 +21,7 @@ for (kind in kinds) {
     states <- c("any state", if (state != "unresolved") "staged or retained",
                 if (state == "staged") "writable staged" else state)
     expected <- tab$method[tab$availability %in% states]
-    stopifnot(setequal(ref$methods(), expected))
+    stopifnot(!anyDuplicated(ref$methods()), setequal(ref$methods(), expected))
     for (name in expected) stopifnot(is.function(do.call("$", list(ref, name))))
     if (state == "staged") {
       ctx$read_only <- TRUE

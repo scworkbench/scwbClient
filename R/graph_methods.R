@@ -1,7 +1,6 @@
 .graph_spec <- function(kind) {
   if (!identical(kind,"graph")) return(character())
   c(nodes="Retained node IDs in order, including isolates.",
-    edges="Retained edge IDs, ordered endpoints, direction and attributes.",
     attributes="Typed graph, node and edge fields in entity order.",
     bindings="Axis declarations, ordered mappings and source verification.")
 }
@@ -14,7 +13,6 @@
   }
   graph <- function() scworkbench::wb_art_graph_columns(ctx$b,id())
   list(nodes=function() graph()$content$nodes,
-    edges=function(max_edges=1000000L) scworkbench::wb_art_graph_edges(ctx$b,id(),max_edges),
     attributes=function() lapply(graph()$content$attributes,function(fields) {
       if (!length(fields)) return(data.frame())
       values <- stats::setNames(lapply(fields,`[[`,"values"),vapply(fields,`[[`,character(1),"name"))
