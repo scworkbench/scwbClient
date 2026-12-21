@@ -17,6 +17,16 @@ for (pack in packs) {
     stopifnot(!g$active, identical(g$walkthrough, file.path(folder,file)))
     compact <- capture.output(wb$guide(candidates, format="compact"))
     stopifnot(any(grepl(g$walkthrough, compact, fixed=TRUE)))
+    for (key in names(g$parameters)) {
+      choices <- g$parameters[[key]]$choices
+      if (length(choices)) {
+        stopifnot(any(grepl(paste("Choices for", key), compact, fixed=TRUE)))
+        for (value in choices) stopifnot(any(grepl(value, compact, fixed=TRUE)))
+      }
+    }
+    tip <- grep("^> Tip: ", readLines(g$walkthrough, n=5L, warn=FALSE), value=TRUE)
+    if (length(tip)) stopifnot(grepl(sub("^> Tip: ", "", tip[[1L]]),
+      paste(trimws(compact), collapse=" "), fixed=TRUE))
     covered[candidates] <- g$walkthrough
   }
 }

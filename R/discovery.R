@@ -201,6 +201,15 @@
   emit("Required", if (length(required)) required else "(none)")
   emit("Defaults", defaults)
   emit("Optional", optional)
+  for (key in names(g$parameters)) {
+    values <- g$parameters[[key]]$choices
+    if (length(values)) emit(paste("Choices for", key), values)
+  }
+  if (length(g$walkthrough)) {
+    intro <- readLines(g$walkthrough, n = 5L, warn = FALSE, encoding = "UTF-8")
+    tip <- grep("^> Tip: ", intro, value = TRUE)
+    if (length(tip)) emit("Tip", sub("^> Tip: ", "", tip[[1L]]))
+  }
   cat(g$call_text, "\n", sep = "")
   m <- spec[["method"]]
   emit("Algorithm", m$algorithm)
