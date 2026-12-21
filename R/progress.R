@@ -4,11 +4,13 @@
   if (!ctx$progress) return(NULL)
   tryCatch({
     path <- system.file("monitor", "progress.R", package = "scwbClient", mustWork = TRUE)
-    processx::process$new(file.path(R.home("bin"), "Rscript"),
+    counter <- tempfile("scwb-progress-")
+    process <- processx::process$new(file.path(R.home("bin"), "Rscript"),
       c("--vanilla", path, as.character(Sys.getpid()), as.character(as.numeric(Sys.time())),
         as.character(ctx$interval), ctx$root, ctx$s$session_id, label,
-        if (publish) "publishing" else "operation", as.character(as.numeric(ps::ps_create_time(ps::ps_handle()))), .libPaths()),
+        if (publish) "publishing" else "operation", as.character(as.numeric(ps::ps_create_time(ps::ps_handle()))), counter, .libPaths()),
       stdout = NULL, stderr = "", cleanup = TRUE)
+    list(process = process, counter = counter)
   }, error = function(e) {
     message("Periodic updates unavailable. Use scwb_status() in another process.")
     NULL
@@ -17,8 +19,27 @@
 
 .progress_stop <- function(observer) {
   if (!is.null(observer)) try({
-    if (observer$is_alive()) observer$kill()
-    observer$wait(timeout = 1000)
+    unlink(c(observer$counter, paste0(observer$counter, ".next")))
+    if (observer$process$is_alive()) observer$process$kill()
+    observer$process$wait(timeout = 1000)
   }, silent = TRUE)
   invisible(NULL)
+}
+
+.with_progress <- function(observer, expr) {
+  if (is.null(observer)) return(force(expr))
+  last <- NULL
+  withCallingHandlers(expr, scwb_progress_units = function(e) {
+    # Never let a display or temporary storage error change scientific work.
+    try(suppressWarnings({
+      unit <- if (identical(e$completed, "1") && !length(e$total)) sub("s$", "", e$unit) else e$unit
+      value <- paste(e$phase, if (length(e$total)) paste0(e$completed, "/", e$total)
+                     else e$completed, unit)
+      if (!identical(value, last)) {
+        tmp <- paste0(observer$counter, ".next")
+        writeLines(paste(value, "at", format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3%z")), tmp)
+        if (file.rename(tmp, observer$counter)) last <<- value
+      }
+    }), silent = TRUE)
+  })
 }

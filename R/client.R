@@ -66,8 +66,8 @@
   }
   monitor <- .progress_start(ctx, spec$op_name)
   on.exit(.progress_stop(monitor), add = TRUE)
-  result <- .mutate(ctx, spec$op_name,
-    scworkbench::wb_client_run(ctx$s, ctx$b, spec$op_name, inputs = values))
+  result <- .with_progress(monitor, .mutate(ctx, spec$op_name,
+    scworkbench::wb_client_run(ctx$s, ctx$b, spec$op_name, inputs = values)))
   ctx$s <- result$session
   .staged(ctx, result$run)
 }
@@ -90,9 +90,9 @@
   }
   monitor <- .progress_start(ctx, "Retention", publish = TRUE)
   on.exit(.progress_stop(monitor), add = TRUE)
-  rec <- .mutate(ctx, "Retention", scworkbench::wb_client_promote(
+  rec <- .with_progress(monitor, .mutate(ctx, "Retention", scworkbench::wb_client_promote(
     ctx$b, ctx$s, outputs = unname(lapply(refs, .native)),
-    name_prefix = prefix, description = description))
+    name_prefix = prefix, description = description)))
   ctx$receipt <- rec$promoted
   ctx$s <- NULL
   on.exit(.release_view(rec$session), add = TRUE)
@@ -145,7 +145,7 @@
 scwb_open <- function(path, packs = character(), workspace_root = NULL,
                       read_only = FALSE, resume = NULL,
                       progress = getOption("scwbClient.progress", TRUE),
-                      interval = getOption("scwbClient.interval", 30)) {
+                      interval = getOption("scwbClient.interval", 30), immutable = FALSE) {
   if (!is.logical(progress) || length(progress) != 1L || is.na(progress))
     .abort("Set progress to TRUE or FALSE.")
   if (!is.numeric(interval) || length(interval) != 1L || !is.finite(interval) || interval < 1)
@@ -164,7 +164,7 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   ctx$interval <- interval
   ctx$read_only <- read_only
   ctx$closed <- ctx$paused <- FALSE
-  ctx$b <- scworkbench::wb_open_bundle(ctx$path, read_only = read_only)
+  ctx$b <- scworkbench::wb_open_bundle(ctx$path, read_only = read_only, immutable = immutable)
   ready <- FALSE
   on.exit(if (!ready) .close(ctx))
   wb <- new.env(parent = emptyenv())

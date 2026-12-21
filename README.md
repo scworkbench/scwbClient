@@ -159,7 +159,7 @@ Continue with the open client from the preceding example. Use the same functions
 wb$suggest(saved$pca)
 wb$search("neighbor", from = saved$pca, produces = "obs_table")
 guide <- wb$guide("scwbrepresentation::knn_neighbors", from = saved$pca, format = "list")
-print(guide$call_text)
+print(guide$call_text)  # includes exact result selectors declared by the operation
 print(names(guide$parameters))
 print(names(guide$outputs))
 wb$inputs("knn_neighbors")
@@ -271,7 +271,10 @@ During long methods and publication the client starts an independent R
 observer. It reports elapsed time to standard error every 30 seconds. Use
 `scwb_open(path, interval = 10)` for shorter intervals or `progress = FALSE`
 for a quiet client. The observer reads session metadata and never connects to
-SQLite. A phase can span many training epochs.
+SQLite. Graph operations report the latest measured rows or bytes and
+the time that counter changed. Retention also counts runs processed before
+final commit. Repeated timestamps mean no new measurement
+is available. A live worker can stay in one phase across many training epochs.
 
 Use `scwb_status("example.bundle")` from another process while the worker is
 running. Inspect `phase`, `elapsed_seconds` and `last_activity` for the latest observed transition. Long calculations can stay in one phase. The monitor reads session metadata without opening the database. If you
@@ -379,9 +382,19 @@ work appears in the session inventory. An unresolved binding warrants a
 history check. Confirm actual training settings using a retained fit summary.
 
 For a possibly active writer, call `scwb_status(path)` before opening the bundle.
-If SQLite WAL sidecars prevent read-only access, wait for the writer to finish,
-close other connections and follow the core finalization instructions on a
-writable copy. Never remove sidecars to bypass the check.
+
+Use `scwb_open(path, read_only = TRUE)` for a short working read on Linux.
+SQLite can consult its WAL while another process computes. You see committed
+results only. All clients must use the same updated core on local storage.
+Publication waits for open readers and can time out. Close with `wb$close()`
+immediately after fetching data. A dashboard should fetch and close for
+each refresh, then draw from the returned values. Retry after an exclusive
+writer finishes. Never remove WAL or SHM files.
+
+For a finalized, unchanging recipient copy, including a read-only mount,
+use `scwb_open(path, read_only = TRUE, immutable = TRUE)`. Core defaults
+to this strict recipient mode in `wb_open_bundle(path, read_only = TRUE)`.
+Use `immutable = FALSE` there to request a working read.
 
 Use `wb$example("peakvi_fit")` after activating scwbLatent to see the client
 call and installed teaching script. A qualified operation identifier such as

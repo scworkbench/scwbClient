@@ -7,7 +7,7 @@
 scwb_open(path, packs = character(), workspace_root = NULL,
           read_only = FALSE, resume = NULL,
           progress = getOption("scwbClient.progress", TRUE),
-          interval = getOption("scwbClient.interval", 30))
+          interval = getOption("scwbClient.interval", 30), immutable = FALSE)
 }
 \arguments{
   \item{path}{Directory of an existing scworkbench bundle.}
@@ -16,6 +16,10 @@ scwb_open(path, packs = character(), workspace_root = NULL,
   \item{workspace_root}{Directory for durable sessions, outside the bundle.
     Defaults to the bundle path with \code{.sessions} appended.}
   \item{read_only}{Logical. Prevent execution, promotion and resumption.}
+  \item{immutable}{With read_only = TRUE, use TRUE for a finalized, unchanging
+    recipient copy. The default FALSE permits committed reads during computation
+    on local Linux storage with directory OFD locking and matching core versions.
+    Close promptly because an open reader delays publication.}
   \item{progress}{Start a separate read-only progress reporter for operations and publication.
     Set FALSE to disable background reporting.}
   \item{interval}{Seconds between updates to standard error, at least one.}
@@ -50,8 +54,10 @@ pass a single named output.
   \item{\code{wb$overview()}}{Named list including the summary, total cells,
     retained and unresolved entries, this client's staged entries and session
     states. For a live writer call \code{scwb_status(path)} before opening.
-    If WAL sidecars prevent read-only access, wait for the writer to finish,
-    close other connections and follow core finalization on a writable copy.
+    Local readers can inspect committed results during computation. An
+    exclusive publication may require retrying the read. In a dashboard,
+    fetch values and close the reader before rendering. If immutable access
+    detects WAL sidecars, finalize a writable copy after closing all writers.
     Leave SQLite sidecars intact.}
   \item{\code{wb$summary()}}{Bundle, pack and current workspace information.}
   \item{\code{wb$search(query = "", ...)}}{Search operation names, titles and descriptions. Extra named strings require exact capability matches. For

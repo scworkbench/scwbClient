@@ -141,13 +141,19 @@
     as.name(paste0("choose_", n))
   }), required)
   template <- as.call(c(list(target), args))
+  call_text <- paste(deparse(template, width.cutoff = 90L), collapse = "\n")
+  if (length(spec$produces)) {
+    selectors <- vapply(names(spec$produces), function(n)
+      deparse1(call("$", quote(result), as.name(n)), backtick = TRUE), character(1))
+    call_text <- paste0("result <- ", call_text, "\n# Outputs: ", paste(selectors, collapse = ", "))
+  }
   result <- list(call = template, inputs = hits, interface = spec, example = example,
-                 operation = spec$op_name, call_text = paste(deparse(template, width.cutoff = 90L), collapse = "\n"),
+                 operation = spec$op_name, call_text = call_text,
                  required = required, outputs = spec$produces,
                  parameters = .named(spec$params, vapply(spec$params, function(p) p$name, character(1))))
   if (!display) return(result)
   cat("Call template (replace choose_* with your choices)\n",
-      paste(deparse(template, width.cutoff = 90L), collapse = "\n"), "\n", sep = "")
+      call_text, "\n", sep = "")
   if (length(hits)) {
     counts <- vapply(hits, nrow, integer(1))
     cat("Candidate counts by kind   ", paste(names(counts), counts, collapse = "   "), "\n", sep = "")

@@ -1,0 +1,20 @@
+library(scwbClient)
+counter <- tempfile()
+observe <- getFromNamespace(".with_progress","scwbClient")
+emit <- getFromNamespace(".wb_progress_units","scworkbench")
+local({
+  on.exit(unlink(counter))
+  observe(list(counter=counter), {
+    emit("processed",1,3)
+    first <- readLines(counter)
+    Sys.sleep(0.05)
+    emit("processed",1,3)
+    stopifnot(identical(first,readLines(counter)),grepl("processed 1/3 rows at",first))
+    emit("processed",2,3)
+    stopifnot(grepl("2/3 rows",readLines(counter)))
+    emit("published",3,unit="bytes")
+    stopifnot(grepl("published 3 bytes at",readLines(counter)))
+  })
+  stopifnot(identical(observe(list(counter=file.path(tempfile(),"absent")),
+    {emit("published",4);TRUE}),TRUE))
+})

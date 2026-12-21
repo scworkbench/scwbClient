@@ -37,7 +37,7 @@ When there is no key, use the bundle identifier shown.
 
 \code{wb$guide(operation, from = NULL, format = c("text", "list"))} prints a call template, counts and
 parameter help by default. Use \code{format = "list"} to retrieve the
-guide silently. The call_text field is printable, call is an R expression,
+guide silently. The call_text field includes named output selectors, call is an R expression,
 and parameters and outputs are named lists.
 When core declares scientific arguments, inspect
 \code{guide$interface$scientific_arguments} for their role, scope, origin

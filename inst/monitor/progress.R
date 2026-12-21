@@ -1,6 +1,6 @@
 # Report only while this invocation's parent is alive. Never open SQLite.
 monitor <- function(args) {
-  .libPaths(args[-seq_len(8L)])
+  .libPaths(args[-seq_len(9L)])
   parent <- ps::ps_handle(as.integer(args[1]))
   start <- as.numeric(args[2])
   if (abs(as.numeric(ps::ps_create_time(parent)) - as.numeric(args[8])) > 0.001) return()
@@ -21,6 +21,11 @@ monitor <- function(args) {
           detail <- paste(row$phase, "| last change", row$last_activity)
       }
     }
+    # The worker replaces one private file atomically when units advance.
+    # An unchanged timestamp is not evidence that the worker is making progress.
+    counter <- tryCatch(suppressWarnings(readLines(args[9], n = 1L, warn = FALSE)),
+                        error = function(e) character())
+    if (length(counter)) detail <- paste(detail, "| last measured", counter)
     message(sprintf("[scwb] %s | %s | %.0f s elapsed", args[6], detail, elapsed()))
     deadline <- elapsed() + interval
   }
