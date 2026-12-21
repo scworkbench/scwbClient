@@ -260,7 +260,14 @@ During long methods and publication the client starts an independent R
 observer. It reports elapsed time to standard error every 30 seconds. Use
 `scwb_open(path, interval = 10)` for shorter intervals or `progress = FALSE`
 for a quiet client. The observer reads session metadata and never connects to
-SQLite. Graph operations report the latest measured rows or bytes and
+SQLite. For ordered matrix reads the observer samples the latest input and
+axis, for example `reader matrix delivered 4096/26723 cells`. The count covers
+slices handed to the operation, including lazy views. Calculation and writing
+may continue after the last slice. Each input has its own total. Indexed reads
+and repeated passes have no ordered counter. These temporary measurements are
+local to the invocation and do not appear in `scwb_status()`.
+
+Graph operations report the latest measured rows or bytes and
 the time that counter changed. Retention also counts runs processed before
 final commit. Repeated timestamps mean no new measurement
 is available. A live worker can stay in one phase across many training epochs.

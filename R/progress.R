@@ -29,16 +29,36 @@
 .with_progress <- function(observer, expr) {
   if (is.null(observer)) return(force(expr))
   last <- NULL
-  withCallingHandlers(expr, scwb_progress_units = function(e) {
+  matrix_active <- FALSE
+  next_sample <- 0
+  withCallingHandlers(expr, scwb_matrix_progress_clear = function(e) {
+    if (matrix_active) {
+      try(unlink(observer$counter), silent = TRUE)
+      last <<- NULL
+      matrix_active <<- FALSE
+      next_sample <<- 0
+    }
+  }, scwb_progress_units = function(e) {
     # Never let a display or temporary storage error change scientific work.
     try(suppressWarnings({
+      # Share one sampling budget across interleaved matrix inputs.
+      matrix_event <- identical(e$source, "matrix")
+      if (matrix_event) {
+        now <- proc.time()[["elapsed"]]
+        if (matrix_active && now < next_sample && !identical(e$completed, e$total))
+          return(invisible(NULL))
+        next_sample <<- now + 0.5
+      }
       unit <- if (identical(e$completed, "1") && !length(e$total)) sub("s$", "", e$unit) else e$unit
       value <- paste(e$phase, if (length(e$total)) paste0(e$completed, "/", e$total)
                      else e$completed, unit)
       if (!identical(value, last)) {
         tmp <- paste0(observer$counter, ".next")
         writeLines(paste(value, "at", format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3%z")), tmp)
-        if (file.rename(tmp, observer$counter)) last <<- value
+        if (file.rename(tmp, observer$counter)) {
+          last <<- value
+          matrix_active <<- matrix_event
+        }
       }
     }), silent = TRUE)
   })
