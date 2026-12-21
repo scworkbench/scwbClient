@@ -155,7 +155,8 @@
     path <- system.file("scworkbench", "guides", paste0(parts[2], ".md"), package = info$package)
     if (nzchar(path) && !dir.exists(path)) walkthrough <- path
   }
-  result <- list(walkthrough = walkthrough, package = info$package, active = info$active, activate = info$activate,
+  result <- list(walkthrough = walkthrough, package = info$package, namespace = info$namespace,
+                 active = info$active, activate = info$activate,
                  call = template, inputs = hits, interface = spec, example = example,
                  operation = spec$op_name, call_text = call_text,
                  required = required, outputs = spec$produces,

@@ -10,7 +10,39 @@
 .activate <- function(packs) {
   if (!is.character(packs) || anyNA(packs) || any(!nzchar(packs)))
     .abort("Supply installed pack package names.")
-  for (p in setdiff(packs, .registry()$package)) scworkbench::wb_operation_pack_load(p)
+  if (!length(packs)) return(invisible(NULL))
+  active <- .registry()
+  registry <- .pack_names(active)
+  # Resolve the full request before invoking any package code.
+  resolved <- vapply(packs, .resolve_pack, "", registry = registry)
+  for (p in setdiff(resolved, active$package)) scworkbench::wb_operation_pack_load(p)
+}
+
+.resolve_pack <- function(name, registry) {
+  packages <- registry$package
+  namespaces <- registry$namespace
+  exact <- packages == name
+  matches <- if (any(exact)) exact else tolower(packages) == tolower(name)
+  hits <- which(matches | namespaces == name)
+  if (length(hits) == 1L) return(packages[hits])
+
+  labels <- sprintf("%s (namespace %s)", packages, namespaces)
+  if (length(hits)) {
+    stop(errorCondition(paste0("Ambiguous pack ", name, ". Matches ",
+      paste(labels[hits], collapse = ", "),
+      ". Use a unique canonical package name or resolve conflicting installations."),
+      class = "scwb_ambiguous_pack", candidates = packages[hits], call = NULL))
+  }
+  hint <- ""
+  if (length(packages)) {
+    distance <- pmin(utils::adist(name, packages, ignore.case = TRUE),
+                     utils::adist(name, namespaces, ignore.case = TRUE))
+    nearest <- which.min(distance)
+    hint <- paste0(" Closest installed pack is ", labels[nearest],
+                   '. If trusted, use wb$activate("', packages[nearest], '").')
+  }
+  .abort("Unknown pack ", name, ".", hint,
+         " Check wb$search() for installed packs or install the intended package.")
 }
 
 .check_catalog <- function(ctx) {

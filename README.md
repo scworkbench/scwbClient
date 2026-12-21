@@ -387,6 +387,8 @@ When several results match, choose by the full key and inspect their histories. 
 
 ## Adding packs
 
+Discovery shows the R package (`scwbNetworks`) alongside its operation namespace (`scwbnetworks`). After checking that you trust the package, activate it with `wb$activate("scwbNetworks")` or `wb$activate("scwbnetworks")`. The client accepts exact namespaces and resolves unique package names regardless of case. A typo produces a suggestion without loading the suggested package.
+
 Use `wb$search("leiden")` to discover installed methods and `wb$guide()` to inspect one before activating it. Limit search to callable operations with `scope = "active"`. Use `wb$activate("YourPackPackage")` to load a trusted pack and rebuild the functions. For a unique active name, `wb$ops$pca_fit` and `wb$ops$scwbrepresentation$pca_fit` are the same function. When two active packs share a name, choose the qualified function. Look under `wb$ops` using the pack's registered namespace. Core operations appear under `wb$ops$core`. Reacquire captured functions after refresh. Pack activation is shared across the R process. The client never unloads a pack. Use only trusted packages.
 
 ## Verification

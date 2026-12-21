@@ -9,7 +9,7 @@ staged results. They never run an operation.
 \section{Methods}{
 Search and guides include installed packs by default. Suggestions default to
 activated packs. Select \code{scope = "active"} or \code{scope = "all"}
-when searching or suggesting. Results include \code{package}, \code{active}
+when searching or suggesting. Results include \code{package}, \code{namespace}, \code{active}
 and \code{activate}. For example, try \code{wb$search("Leiden")}, then
 \code{wb$guide("scwbnetworks::graph_communities", format = "compact")}.
 The first all-pack lookup reads visible R library declarations and caches
@@ -18,7 +18,13 @@ verify its runner or guarantee the package will activate.
 
 \code{wb$activate("scwbNetworks")} loads trusted package code and refreshes
 \code{wb$ops}. Supply several names as separate arguments or a character
-vector. Activation applies to this R process. Refresh other open clients before
+vector. For \code{scwb_open}, \code{wb$activate} and \code{wb$refresh},
+use a package name such as \code{scwbNetworks} or its exact operation
+namespace \code{scwbnetworks}. An exact package name takes precedence over
+other package spellings. Otherwise package matching ignores case. If the
+result matches multiple packages, including via an exact namespace, the
+client raises \code{scwb_ambiguous_pack} with candidate package names.
+Check the package before activating it. Activation applies to this R process. Refresh other open clients before
 using them. Reacquire operation handles after activation.
 
 \code{wb$search(query = "", ..., produces = NULL, from = NULL,
