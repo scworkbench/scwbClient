@@ -2,7 +2,7 @@
 
 Start with `scwbClient::scwb_help()` before opening a bundle. Use `scwbClient::scwb_help("import")` for a new data file, `scwbClient::scwb_help("continue")` for saved results or `scwbClient::scwb_help("sessions")` for unfinished work. These guides ship with current core.
 
-Use `scwbClient::scwb_help("primitives")` to connect operations across sessions. A primitive is a typed scientific object. Pass its reference such as `fit$space` to the next method, read values with `wb$data(fit$space)` and reopen retained results with `wb$get(key)`.
+Use `scwbClient::scwb_help("primitives")` to connect operations across sessions. A primitive is a typed scientific object. Pass its reference such as `fit$space` to the next method, ask it for cell IDs with `fit$space$cells()`, inspect values with `fit$space$preview()` and reopen retained results with `wb$get(key)`.
 
 An R client for working with an existing scworkbench bundle. Activated packs supply callable functions. The client maintains a durable session, and core records the operations and dependencies.
 
@@ -20,7 +20,10 @@ The example requires scwbRNA, scwbRepresentation and scwbNetworks with the neigh
 
 ```r
 library(scwbClient)
-wb <- scwb_open("example.bundle", packs = c("scwbRNA", "scwbRepresentation", "scwbNetworks"))
+wb <- scwb_open("example.bundle")
+wb$search("leiden")
+wb$guide("scwbnetworks::graph_communities", format = "compact")
+wb$activate("scwbRNA", "scwbRepresentation", "scwbNetworks")
 wb$summary()
 wb$search("pca")
 wb$help("pca_fit")
@@ -29,7 +32,11 @@ wb$inputs("pca_fit")
 rna <- wb$ops$scwbrna
 rep_ops <- wb$ops$scwbrepresentation
 norm <- rna$matrix_log_normalize(matrix = "rna", output_matrix_id = "logrna")
-fit <- rep_ops$pca_fit(matrix = norm, n_components = 5L, seed = 1L)
+fit <- wb$ops$pca_fit(matrix = norm, n_components = 5L, seed = 1L)
+latent <- fit$space
+latent$methods()
+latent$dimensions()
+latent$preview(n = 3L)
 map <- rep_ops$umap_fit(space = fit, dims = 1:5,
                          n_neighbors = 10L, seed = 41L)
 wb$staged()
@@ -38,7 +45,11 @@ wb$receipt()
 map_key <- saved$map$key
 ```
 
-Use exact argument and output names. Each operation returns references. Use `wb$data(ref)` to read a result in R. Core evaluates omitted defaults and validates the operation. Input suggestions match declared types only. They cannot establish that a method is scientifically appropriate.
+Use exact argument and output names. Each operation returns a collection of references. Inspect `latent$methods()` for the available methods. Use `latent$cells()` for the ordered IDs, `latent$data()` for coordinates and `latent$history()` for the record. To pass coordinates to another operation, supply `latent` itself. A reference belongs to its open client. Save keys for use in another process.
+
+For one staged result, `kept <- latent$keep()` returns a retained reference. To retain several results together, choose them in one `wb$keep()` as above. Publication ends that session. Review omitted outputs before publishing.
+
+The functions on `wb` also accept references. For example, `wb$data(latent)` and `latent$data()` read the same values. Core evaluates omitted defaults and validates the operation. Input suggestions match declared types only. They cannot establish that a method is scientifically appropriate.
 
 ## Record why a result was chosen
 
@@ -166,10 +177,10 @@ print(names(guide$outputs))
 wb$inputs("knn_neighbors")
 ```
 
-Suggestions match the active catalog and the available types, without sending data to an external service. The table shows matching arguments, missing input kinds, required parameters and outputs. A type match is a starting point. Check model family, table schema, cell coverage and the method's scientific assumptions. The default guide prints a call template. The compact view separates required arguments from optional example choices and shows defaults, output selectors and declared method conventions. The list format returns quietly. When a short name is ambiguous, choose one of the qualified names in the error. Replace every `choose_*` placeholder with your choice. A guide never executes the method.
+Use `wb$suggest(saved$pca, scope = "all")` to include installed packs. By default suggestions match the active catalog and the available types, without sending data to an external service. The table shows matching arguments, missing input kinds, required parameters and outputs. A type match is a starting point. Check model family, table schema, cell coverage and the method's scientific assumptions. The default guide prints a call template. The compact view separates required arguments from optional example choices and shows defaults, output selectors and declared method conventions. The list format returns quietly. When a short name is ambiguous, choose one of the qualified names in the error. Replace every `choose_*` placeholder with your choice. A guide never executes the method.
 
 ```r
-ids <- rownames(coords)
+ids <- saved$pca$cells()
 nets <- wb$ops$scwbnetworks
 nn <- rep_ops$knn_neighbors(space = saved$pca, query_cells = ids,
   candidate_cells = ids, k = 21L, include_query = TRUE, backend = "rann_exact")
@@ -321,7 +332,7 @@ When several results match, choose by the full key and inspect their histories. 
 
 ## Adding packs
 
-`wb$refresh("YourPackPackage")` activates an installed pack and rebuilds the functions. Look under `wb$ops` using the pack's registered namespace. Core operations appear under `wb$ops$core`. Reacquire captured functions after refresh. Pack activation is shared across the R process. The client never unloads a pack. Use only trusted packages.
+Use `wb$search("leiden")` to discover installed methods and `wb$guide()` to inspect one before activating it. Limit search to callable operations with `scope = "active"`. Use `wb$activate("YourPackPackage")` to load a trusted pack and rebuild the functions. For a unique active name, `wb$ops$pca_fit` and `wb$ops$scwbrepresentation$pca_fit` are the same function. When two active packs share a name, choose the qualified function. Look under `wb$ops` using the pack's registered namespace. Core operations appear under `wb$ops$core`. Reacquire captured functions after refresh. Pack activation is shared across the R process. The client never unloads a pack. Use only trusted packages.
 
 ## Verification
 
