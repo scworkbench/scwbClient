@@ -3,8 +3,9 @@
 \alias{capsules}
 \title{Register custom figures, tables and reports}
 \description{
-Use a writable client returned by \code{scwb_open()}. Finish any active
-session with \code{wb$keep()} first. Registration copies existing external
+Use a writable client with no active session. Pass already retained inputs
+directly. Publish staged inputs with \code{wb$keep()} before registration.
+Registration copies existing external
 files into the bundle without running the script or closing the client.
 }
 \details{

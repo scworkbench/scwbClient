@@ -33,3 +33,50 @@ stopifnot(identical(recover(inputs, NULL), missing),
           identical(recover(transform(inputs, entity_id = "other"), keys), missing),
           identical(recover(transform(inputs, entity_kind = "matrix"), keys), missing))
 wb$close()
+
+# Revisions require an explicit target and a complete set of retained evidence.
+reject <- function(expr, pattern) {
+  e <- tryCatch({force(expr); NULL}, error = identity)
+  stopifnot(inherits(e, "error"), grepl(pattern, conditionMessage(e), fixed = TRUE))
+}
+wb <- scwb_open(path, progress = FALSE)
+original <- note$capsule_id
+reject(wb$keep(), "without wb$keep()")
+reject(wb$keep(group = wb$get(ref$key)), "without wb$keep()")
+revise <- function(id, evidence, reason = "Use updated labels.") {
+  wb$revise_decision(id, "Updated group labels", reason, evidence, "reviewer",
+    alternatives = "Keep prior labels.", uncertainty = "Pending review.",
+    recorded_by = "scribe", decided_at = "2026-01-01")
+}
+staged <- wb$ops$core$metadata_cell_vector(source_column = "group", vector_name = "updated")
+reject(revise(original, staged$vector), "active session")
+updated <- wb$keep(updated = staged$vector)
+proof <- list(labels = updated$updated$key)
+for (bad in list(NULL, "", " ", NA_character_, c(original, original), 1L))
+  reject(revise(bad, proof), "current_decision_id")
+reject(revise("unknown", proof), "Unknown decision")
+reject(revise(original, NULL), "retained result")
+stopifnot(identical(wb$decisions(include_history = TRUE)$capsule_id, original))
+
+replacement <- revise(original, proof)
+id <- replacement$capsule_id
+stopifnot(id != original, replacement$fields$supersedes == original,
+          replacement$fields$recorded_by == "scribe",
+          replacement$fields$decided_at == "2026-01-01",
+          replacement$fields$alternatives == "Keep prior labels.",
+          replacement$fields$uncertainty == "Pending review.",
+          identical(replacement$fields$evidence_keys, proof),
+          identical(revise(original, proof)$capsule_id, id),
+          identical(revise(id, proof)$capsule_id, id))
+reject(revise(original, proof, "A different rationale."), "already superseded")
+reject(revise(original, list(labels = ref$key)), "already superseded")
+wb$close()
+
+wb <- scwb_open(path, read_only = TRUE)
+history <- wb$decisions(include_history = TRUE)
+stopifnot(nrow(history) == 2L, identical(wb$decisions()$capsule_id, id),
+          wb$decision(original)$superseded_by == id,
+          wb$decision(id)$supersedes == original,
+          nrow(wb$decisions(for_result = ref$key)) == 0L,
+          identical(wb$decisions(for_result = proof$labels)$capsule_id, id))
+wb$close()

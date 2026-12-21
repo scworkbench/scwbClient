@@ -245,7 +245,7 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
     if (!is.null(ctx$s))
       .abort("Finish the active session with wb$keep() before registering a capsule.")
     if (any(family_hint %in% c("decision_note", "decision_review")))
-      .abort("For decisions use wb$decide() or wb$resolve_decision().")
+      .abort("For decisions use wb$decide(), wb$revise_decision() or wb$resolve_decision().")
     bindings <- .capsule_inputs(ctx, inputs)
     scworkbench::wb_capsule_register(ctx$b, name = name, inputs = bindings, script = script,
       outputs = outputs, purpose = purpose, rationale = rationale, catalog_review = catalog_review,
@@ -258,6 +258,14 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
                         correction_of = NULL, supersedes = NULL)
     .decide(ctx, title, rationale, evidence, decided_by, alternatives, uncertainty,
             recorded_by, decided_at, correction_of, supersedes)
+  wb$revise_decision <- function(current_decision_id, title, rationale, evidence, decided_by,
+                                  alternatives = NULL, uncertainty = NULL, recorded_by = decided_by,
+                                  decided_at = NULL) {
+    # NULL means creation to .decide(). Leave stale-ID checks there for exact retries.
+    target <- .decision_text(current_decision_id, "current_decision_id")
+    .decide(ctx, title, rationale, evidence, decided_by, alternatives, uncertainty,
+            recorded_by, decided_at, correction_of = NULL, supersedes = target)
+  }
   wb$decisions <- function(for_result = NULL, include_history = FALSE)
     .decisions(ctx, for_result, include_history)
   wb$review_decisions <- function() .review_decisions(ctx)

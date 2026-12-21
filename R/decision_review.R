@@ -61,7 +61,7 @@
   ins <- old$inputs
   if (!is.list(keys) || !setequal(names(keys), ins$input_name) ||
       !identical(keys[[review$evidence]], review$original))
-    .abort("Cannot recover the original evidence. Use wb$decide() with full evidence and supersedes.")
+    .abort("Cannot recover the original evidence. Use wb$revise_decision() with the current decision ID and full evidence.")
   for (i in seq_len(nrow(ins))) {
     ref <- .retained_ref(ctx, keys[[ins$input_name[i]]])
     if (ref$id != ins$entity_id[i] || ref$storage != ins$entity_kind[i])

@@ -7,7 +7,7 @@ scwb_help(topic = "start")
 \arguments{
 \item{topic}{One of \code{start}, \code{import}, \code{metadata}, \code{continue}, \code{sessions},
 \code{primitives}, \code{workflow}, \code{discovery}, \code{results}, \code{external_analysis},
-\code{record}, \code{decisions}, \code{packs}, \code{tutorial} or \code{reference}.}
+\code{record}, \code{decisions}, \code{decision_examples}, \code{packs}, \code{tutorial} or \code{reference}.}
 }
 \description{
 Print one Markdown guide from the installed scworkbench package.

@@ -55,8 +55,9 @@ The functions on `wb` also accept references. For example, `wb$data(latent)` and
 
 ## Register a custom figure, table or report
 
-Once you have rendered the files, use the same writable client after
-`wb$keep()`. Supply your actual catalog review in `review`. See
+Once you have rendered the files, use a writable client with no active
+session. Pass retained inputs directly. Publish staged inputs with
+`wb$keep()` first. Supply your actual catalog review in `review`. See
 `help("capsule", package = "scwbClient")` for its fields and a report example.
 
 ```r
@@ -84,8 +85,17 @@ it used.
 
 ## Record why a result was chosen
 
-Use `wb$decide()` after keeping consequential results. It binds a report to
-the saved evidence in the bundle. The client handles temporary files.
+Use `wb$decide()` to bind a report to evidence in the bundle. Recording
+and revising require a writable client with no active session.
+
+- For already retained evidence, pass the reference or its full key directly.
+  After reopening, use the key or `wb$get(key)`. Skip `wb$keep()`.
+- For staged evidence, publish the selected outputs together with
+  `wb$keep(...)` and use the returned references as shown below.
+- If an unrelated session is active, you can leave its checkpoint in place.
+  Close the client and reopen the bundle for writing without resuming it.
+  Use the retained keys in the new client.
+
 When recording a colleague's decision, give their name in `decided_by`
 and yours in `recorded_by`. Record only confirmed judgments.
 
@@ -162,15 +172,17 @@ if (nrow(item) == 1L) {
 print(wb$review_decisions())
 ```
 
-For a new judgment use `wb$decide(..., supersedes = choice$capsule_id)`
-with the full revised evidence list. Use `wb$decisions(include_history = TRUE)`
+For a full revision, take the current `capsule_id` from `wb$decisions()`
+and call `wb$revise_decision(current_decision_id, title, rationale, evidence, decided_by)`.
+Supply the complete evidence list and repeat any optional metadata you want
+to keep. This is equivalent to `wb$decide(..., supersedes = current_decision_id)`.
+Use `wb$decisions(include_history = TRUE)`
 to inspect earlier judgments. Current decisions appear in `wb$handoff()`.
 See `help("decisions", package = "scwbClient")` for the available actions.
 
 - `"reaffirm"` carries the rationale forward with the new evidence.
 - `"revise"` requires a new `rationale`. Both actions supersede the
   previous note and retain its other evidence, alternatives and uncertainty.
-  Use `wb$decide(..., supersedes = id)` for a more extensive rewrite.
 - `"preserve"` keeps the original decision current and records the two
   results as separate branches. Read the record with
   `wb$decision(item$capsule_id)$preserved_branches`.

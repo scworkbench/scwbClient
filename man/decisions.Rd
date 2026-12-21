@@ -3,6 +3,7 @@
 \alias{review_decisions}
 \alias{resolve_decision}
 \alias{decide}
+\alias{revise_decision}
 \alias{decision}
 \title{Record and inspect scientific decisions in a bundle}
 \description{
@@ -17,8 +18,15 @@ correction_of = NULL, supersedes = NULL)} returns the registered capsule, includ
 \code{capsule_id}, \code{rationale} and \code{fields} as in \code{wb$decision()}.
 For a new decision use a unique title, a reason and the name of the person
 or agent responsible. Supply one retained reference, its full key, or a
-list of those values. Optional list names label evidence. Finish the active
-session with \code{wb$keep()} first. Only the bundle writer may register a decision.
+list of references or keys for distinct results. Optional list names label evidence.
+
+Recording or revising requires a writable client with no active session.
+Pass already retained results directly, including \code{wb$get(key)} or
+the key itself. For staged evidence, select the outputs to publish in
+\code{saved <- wb$keep(map = map$space_2d)} and use \code{saved$map}.
+Even unrelated active work blocks registration. To leave it checkpointed,
+close the client and reopen the bundle for writing without resuming.
+Use retained keys to recover references in the new client.
 
 Repeating an identical submission returns the current capsule without writing
 another version. This checks the title, all supplied metadata, relationship,
@@ -31,8 +39,14 @@ for a separate judgment.
 Each optional text field takes a single string. Give the original decision
 date when recording retrospectively. Registration time is recorded separately.
 Use \code{recorded_by} when recording another person's decision.
-Supply \code{supersedes} with the current decision ID to replace a judgment.
-The title can be reused. Provide the full replacement evidence and rationale.
+
+\code{wb$revise_decision(current_decision_id, title, rationale, evidence,
+decided_by, alternatives = NULL, uncertainty = NULL, recorded_by = decided_by,
+decided_at = NULL)} is equivalent to calling \code{wb$decide()} with
+\code{supersedes = current_decision_id}. It returns the registered capsule.
+Choose the current \code{capsule_id} from \code{wb$decisions()}. You may reuse
+the title. Supply the complete replacement, including all evidence and any
+optional metadata you want to retain.
 Recomputing results never revises a decision.
 Use \code{correction_of} alone for a separate, uniquely titled annotation
 that leaves the previous decision current.
@@ -90,7 +104,10 @@ Read these records via \code{wb$decision(id)$preserved_branches}.
 Use \code{"reaffirm"} to retain the rationale or \code{"revise"} with a new
 rationale. Both replace the selected binding in a superseding decision and
 carry over all other evidence, alternatives and uncertainty. Refresh pending
-rows after each action. Use \code{wb$decide()} for a full rewrite.
+rows after each action. Use \code{wb$revise_decision()} for a full rewrite.
+
+For a runnable example covering creation, revision and reaffirmation, see
+\code{scwbClient::scwb_help("decision_examples")}.
 
 Reading never runs the saved script. Both lookup methods support read-only clients.
 }

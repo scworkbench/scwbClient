@@ -189,10 +189,10 @@
     }
   }
   if (!is.null(supersedes) && !supersedes %in% current$capsule_id)
-    .abort("Decision already superseded. Review wb$decisions() before revising.")
+    .abort("Decision already superseded. Check wb$decisions() and pass the current capsule_id to wb$revise_decision().")
   if (family == "decision_note" && length(setdiff(conflict, supersedes)))
     .abort("Decision already exists. Review wb$decision(\"", conflict[1L],
-           "\"). To replace it, supply all evidence and supersedes = \"", conflict[1L], "\".")
+           "\"). To replace it, supply the full evidence and call wb$revise_decision() with current_decision_id = \"", conflict[1L], "\".")
   lines <- c(paste("#", title), "", rationale, "", paste("Decided by", decided_by),
     paste("Recorded by", recorded_by),
     if (!is.null(review_info)) c(paste("Review", review_info$review_action, review_info$reviewed_decision),

@@ -75,6 +75,11 @@ stopifnot(file.size(file.path(demo, "coordinates.tsv.gz")) > 0L)
 run("read", examples[[n - 1L]], demo)
 run("guide", examples[[n]], demo)
 
+# Exercise the entire decision history on one temporary bundle.
+decision_steps <- blocks(file.path(guides, "DECISION_EXAMPLES.md"))
+stopifnot(length(decision_steps) == 4L)
+run("decision_examples", unlist(decision_steps), root)
+
 # A fresh process per task. Read from the installed core by default.
 tasks <- tempfile("task-guides-")
 dir.create(tasks)
