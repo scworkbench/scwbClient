@@ -26,7 +26,7 @@
       info <- scworkbench::wb_matrix_info(b, id)
       return(c(features = as.integer(info$n_features), cells = as.integer(info$n_cells)))
     }
-    a <- scworkbench::wb_space_axis(b, id)
+    a <- wb_space_axis(b, id)
     if (which == "cells") return(a$cell_id)
     c(cells = length(a$cell_id), dimensions = a$n_dims)
   }

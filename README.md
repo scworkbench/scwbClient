@@ -8,7 +8,7 @@ An R client for working with an existing scworkbench bundle. Activated packs sup
 
 ## Install
 
-Use R 4.1 or later with scworkbench 0.1.14 or later. Install the operation packs you want to use separately. From a source checkout run the following command in an environment containing that version of core.
+Use R 4.1 or later with the matching core checkout. This client needs wb_space_axis and manifest-only operation pack validation, which older builds of 0.1.14 lack. Install the operation packs you want to use separately. From a source checkout run the following command in an environment containing that version of core.
 
 ```sh
 R CMD INSTALL .
