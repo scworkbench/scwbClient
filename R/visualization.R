@@ -53,8 +53,16 @@
     values <- meta[[x]]
     label <- x
   } else {
+    if (inherits(x, "scwb_outputs")) {
+      refs <- lapply(as.list(x), function(r) .resolve(ctx, r))
+      .abort("Choose metadata or a cell_vector output.",
+             if (!any(vapply(refs, function(r) r$kind == "cell_vector", logical(1))))
+               .conversion_hint(ctx, refs))
+    }
     ref <- .resolve(ctx, x)
-    if (ref$kind != "cell_vector") .abort("Choose metadata or a cell_vector output.")
+    if (ref$kind != "cell_vector")
+      .abort("Choose metadata or a cell_vector output. Got ", ref$kind, ".",
+             .conversion_hint(ctx, .named(list(ref), ref$output)))
     p <- .load(ctx, ref)
     keys <- p$cell_id
     values <- p$value

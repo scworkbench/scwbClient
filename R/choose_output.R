@@ -12,8 +12,8 @@
     .abort(label, " needs uniquely named outputs.")
   # Retained spaces and matrices normally travel as bare IDs. Preserve their
   # kind for preflight only. Never drop unavailable or foreign siblings.
-  candidates <- lapply(refs, function(ref) {
-    x <- .resolve(ctx, ref)
+  resolved <- lapply(refs, function(ref) .resolve(ctx, ref))
+  candidates <- lapply(resolved, function(x) {
     if (x$storage %in% c("matrix", "space"))
       return(scworkbench::wb_ref_entity(x$storage, x$id))
     .native(x)
@@ -36,7 +36,8 @@
     paste0("Requires ", contract$type, " with ", paste(columns, collapse = ", "), ".")
   }
   hint <- if (choice$status == "incompatible") {
-    "Supply a different result matching the required input."
+    paste0("Supply a different result matching the required input.",
+           .conversion_hint(ctx, resolved, input))
   } else {
     paste0(if (!is.symbol(expr)) "Assign the collection to outputs first. ",
            "Select one suitable reference explicitly. Runtime checks still apply.")

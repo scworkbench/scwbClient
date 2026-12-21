@@ -23,7 +23,25 @@ nn <- op$knn_neighbors(space = fit, k = 5L)
 graph <- op$graph_from_neighbors(neighbors = nn)
 groups <- op$graph_communities(source = graph, weight_attribute = "weight",
   resolution = 1.2, iterations = 2L, seed = 4L)
+expect_conversion <- function(expr, expected = TRUE) {
+  before <- wb$staged()
+  err <- tryCatch({force(expr); NULL}, error = identity)
+  if (inherits(err, "error")) message(conditionMessage(err))
+  stopifnot(inherits(err, "error"), identical(before, wb$staged()),
+    identical(expected, grepl("communities_to_cells(memberships = ..., space = ...)$clusters",
+                              conditionMessage(err), fixed = TRUE)))
+  err
+}
+for (x in list(groups$memberships, groups)) {
+  expect_conversion(wb$plot(latent, color_by = x, labels = TRUE))
+  err <- expect_conversion(op$markers_wilcox_seurat(matrix = norm, clusters = x))
+  if (inherits(x, "scwb_outputs"))
+    stopifnot(inherits(err, "scwb_selection_error"), err$status == "incompatible")
+}
+invisible(expect_conversion(wb$plot(latent, color_by = groups$communities), FALSE))
 labels <- op$communities_to_cells(memberships = groups, space = fit)
+stopifnot(inherits(wb$plot(latent, color_by = labels$clusters, labels = TRUE), "ggplot"))
+markers <- op$markers_wilcox_seurat(matrix = norm, clusters = labels$clusters)
 sample <- op$cell_suffix_label()
 result <- op$cell_vector_association(a = labels, b = sample,
   method = "chisq")
@@ -35,5 +53,12 @@ stopifnot(identical(inputs(fit$space)$matrix$output, "matrix"),
   identical(inputs(labels$clusters)$memberships$output, "memberships"),
   identical(inputs(result$summary)$a$output, "clusters"),
   identical(inputs(result$summary)$b$output, "labels"))
+saved <- wb$keep(memberships = groups$memberships, pca = latent, .warn = FALSE)
+keys <- wb$keys(saved)
+wb$close()
+wb <- scwb_open(path, packs = c("scwbNetworks", "scwbStatistics"), progress = FALSE)
+saved <- wb$reopen(keys)
+invisible(expect_conversion(wb$plot(saved$pca, color_by = saved$memberships)))
+invisible(expect_conversion(wb$ops$markers_wilcox_seurat(clusters = saved$memberships)))
 wb$close()
 cat("PASS cross-pack matrix, space, neighbors, memberships and cell labels\n")

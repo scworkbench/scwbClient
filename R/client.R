@@ -58,6 +58,17 @@
     if (inherits(inputs[[slot]], "scwb_outputs"))
       inputs[[slot]] <- .choose_output(ctx, spec, slot, inputs[[slot]], expressions[[slot]])
   }
+  for (slot in intersect(names(inputs), names(spec$inputs))) {
+    input <- spec$inputs[[slot]]
+    x <- inputs[[slot]]
+    if (identical(input$kind, "cell_vector") && inherits(x, "scwb_ref") &&
+        x$kind %in% c("obs_table", "feature_table")) {
+      ref <- .resolve(ctx, x)
+      hint <- .conversion_hint(ctx, .named(list(ref), ref$output), input)
+      if (length(hint))
+        .abort(spec$op_name, " argument ", slot, " requires cell_vector, got ", ref$kind, ".", hint)
+    }
+  }
   values <- lapply(inputs, function(x) .input(ctx, x))
   if (is.null(ctx$s)) {
     if (!identical(.workspace_path(ctx$root), ctx$root))

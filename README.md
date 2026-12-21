@@ -198,6 +198,22 @@ Runtime checks of values, cell alignment and model linkage still apply.
 Provenance records the same selected reference either way. See
 `tools/collection_latent.R` for an example that reopens the bundle.
 
+Graph communities are a table keyed by node ID. To use them as cell labels,
+choose the space whose selected cells match the nodes exactly. With the
+Networks and Statistics packs active, use the same vector for both calls.
+
+```r
+labels <- wb$ops$communities_to_cells(memberships = groups$memberships,
+                                      space = fit$space)$clusters
+wb$plot(saved$map, color_by = labels, labels = TRUE)
+markers <- wb$ops$markers_wilcox_seurat(matrix = norm$matrix, clusters = labels)
+```
+
+If you supply the membership table or the graph community result directly,
+the client can suggest this conversion from the active pack contracts.
+It leaves the conversion and choice of space to you. See
+`tools/collection_chain.R` for a complete example.
+
 For a matrix with the following marker names, use an explicitly retained normalized matrix or an imported matrix ID available in your bundle. You can also use `norm$matrix` while that output is staged.
 
 ```r
