@@ -162,7 +162,7 @@ ggplot2::ggplot(curves, ggplot2::aes(x, y, group = key)) + ggplot2::geom_path()
 Use `wb$get(key)` or `wb$reopen(keys)` to request references explicitly.
 `wb$data()` returns data or explains why it cannot materialize the result.
 For a retained ordinary graph it returns the same edge table as `wb$edges()`.
-For other graph attributes and isolated nodes use the full graph through core.
+Use `ref$attributes()` for graph attributes and `ref$nodes()` for all node IDs, including isolates.
 
 ## Find a next step and inspect the map
 
@@ -181,31 +181,14 @@ wb$inputs("knn_neighbors")
 
 Use `wb$suggest(saved$pca, scope = "all")` to include installed packs. By default suggestions match the active catalog and the available types, without sending data to an external service. The table shows matching arguments, missing input kinds, required parameters and outputs. A type match is a starting point. Check model family, table schema, cell coverage and the method's scientific assumptions. The default guide prints a call template. The compact view separates required arguments from optional example choices and shows defaults, output selectors and declared method conventions. The list format returns quietly. When a short name is ambiguous, choose one of the qualified names in the error. Replace every `choose_*` placeholder with your choice. A guide never executes the method.
 
+When the owning pack ships a walkthrough, `g$walkthrough` gives the installed Markdown path. Review the example before running it. The client never executes a guide. For a graph workflow, inspect the guide from the network pack.
+
 ```r
-ids <- saved$pca$cells()
-nets <- wb$ops$scwbnetworks
-nn <- rep_ops$knn_neighbors(space = saved$pca, query_cells = ids,
-  candidate_cells = ids, k = 21L, include_query = TRUE, backend = "rann_exact")
-g <- nets$graph_from_neighbors(neighbors = nn, k = 20L,
-  symmetrize = "union", weighting = "inverse_distance")
-cl <- nets$graph_communities(source = g, weight_attribute = "weight",
-  resolution = 1.2, iterations = 2L, seed = 4L)
-clusters <- nets$communities_to_cells(memberships = cl, space = saved$pca)
-p <- wb$plot(saved$map, color_by = clusters$clusters, labels = TRUE)
-ggplot2::ggsave("clusters.pdf", p, width = 7, height = 5)
+g <- wb$guide("graph_from_neighbors", format = "list")
+if (length(g$walkthrough)) cat(readLines(g$walkthrough), sep = "\n")
+wb$plot(saved$map)
 ```
 
-Pass a whole result collection to a supported named input. For example, use
-`space = fit` for the PCA fit above, `neighbors = nn` for graph construction,
-or `memberships = cl` for cell labels. Use `model = map` for UMAP projection. The first projection defaults to `projection.<fitted space ID>` with overwrite disabled. Give alternative projections distinct `space_id_out` values.
-Use `source = g` for this ordinary undirected graph without bindings. For a directed graph, select `source = g$result` explicitly and check the operation's projection requirements. Choose the weight attribute and resolution deliberately.
-
-Use an explicit ID for imported matrices. The Seurat-style Wilcoxon tests
-accept `matrix = norm` after `matrix_log_normalize()` on gene counts.
-PeakVI requires peak counts and scVI requires gene counts. A general association test can take the cell
-labels collection as `a = labels`. Choose inputs such as pseudotime
-explicitly when the scientific meaning matters. See
-[`tools/collection_chain.R`](tools/collection_chain.R) for a runnable example.
 
 Core checks each candidate before execution. Exactly one must qualify and all
 others must be ruled out. A display map cannot stand in for the latent space.
@@ -220,38 +203,14 @@ For a matrix with the following marker names, use an explicitly retained normali
 ```r
 genes <- c("Cd19", "Pax5", "Kit", "Flt3")
 wb$plot(saved$map, matrix = "rna", features = genes)
-wb$dotplot("rna", genes, group_by = clusters$clusters)
 ```
 
-The feature panels use a shared color scale. Dot area shows the percentage of measured cells above zero. Color shows the mean on the stored scale, including measured zeros. No normalization is applied at plot time. Missing values are excluded from those calculations. Inspect `p$data` for the plotted data. These are editable ggplot objects. Save or register figures explicitly if they belong in the permanent record.
-
-For within-population kNN, setting `include_query = FALSE` excludes the entire query group from the candidate pool. For self-exclusion only, specify both cell populations explicitly, include the query group, request one extra neighbor, remove self matches by cell ID and truncate to the requested count. Check that the selected cells have coordinates.
-
-Graph clustering runs in memory. Omit `memory_bytes` for the current
-pack's default of no estimated working-memory ceiling. To set a ceiling,
-check `wb$guide("graph_communities")` for the installed pack's supported
-range. Older packs may supply a default budget. Actual memory use depends
-on graph size and attributes.
-
-Keep the graph and clustering behind the figure. To compare resolutions,
-reuse the graph in another community call. Node memberships become a cell vector
-only after checking the matching cell axis. The older combined Leiden method
-remains callable by name for reproducibility. Use
-`wb$search(include_deprecated = TRUE)` for the full catalog.
-Closing an unfinished session leaves its checkpoint in the workspace.
-For a handoff, record the map and cluster keys and the reason for choosing them.
+Inspect the plotted data and keep the result keys with the figure. For a grouped dot plot use `wb$dotplot(matrix_id, genes, group_by = labels)` with a cell vector aligned to the matrix. See `tools/graph_handoff.R` for the graph export test.
 
 ```r
-plan <- wb$plan_keep(graph = g$result, groups = clusters$clusters)
-print(plan[!plan$selected, c("operation", "output")])
-extra <- plan$key[plan$output %in% c("memberships", "communities", "run_summary")]
-labels <- wb$keep(graph = g$result, groups = clusters$clusters, .include = extra)
-saveRDS(c(map = map_key, graph = labels$graph$key, groups = labels$groups$key), "map-keys.rds")
-wb$export(labels$graph, "edges.tsv.gz")
+saveRDS(c(map = map_key), "map-keys.rds")
 wb$close()
 ```
-
-The plan covers the current staged session. A warning identifies unselected outputs before publication. Some companions may be retained automatically. Inspect `wb$receipt()` and `wb$results()` to confirm. After reopening the same bundle, use `refs <- wb$reopen(readRDS("map-keys.rds"))` and `wb$data(refs$groups)`. The retained graph remains available as `refs$graph`. Use `wb$edges(refs$graph)` for its ordinary edges with endpoint IDs, direction, weight and distance when recorded.
 
 Before closing, run `wb$handoff()` to review results and decisions. On a
 fresh client run `wb$handoff(readRDS("map-keys.rds"))` to check the required

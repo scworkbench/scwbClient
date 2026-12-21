@@ -148,13 +148,21 @@
       deparse1(call("$", quote(result), as.name(n)), backtick = TRUE), character(1))
     call_text <- paste0("result <- ", call_text, "\n# Outputs: ", paste(selectors, collapse = ", "))
   }
-  result <- list(package = info$package, active = info$active, activate = info$activate,
+  walkthrough <- NULL
+  if (length(strsplit(spec$op_name, "::", fixed = TRUE)[[1]]) == 2L &&
+      .text(info$package) && grepl("^[A-Za-z][A-Za-z0-9._]*$", info$package) &&
+      grepl("^[A-Za-z][A-Za-z0-9_]*$", parts[2])) {
+    path <- system.file("scworkbench", "guides", paste0(parts[2], ".md"), package = info$package)
+    if (nzchar(path) && !dir.exists(path)) walkthrough <- path
+  }
+  result <- list(walkthrough = walkthrough, package = info$package, active = info$active, activate = info$activate,
                  call = template, inputs = hits, interface = spec, example = example,
                  operation = spec$op_name, call_text = call_text,
                  required = required, outputs = spec$produces,
                  parameters = .named(spec$params, vapply(spec$params, function(p) p$name, character(1))))
   if (!display) return(result)
   .activation_hint(result)
+  if (length(walkthrough)) cat("Pack guide  ", walkthrough, "\n", sep = "")
   cat("Call template (replace choose_* with your choices)\n",
       call_text, "\n", sep = "")
   if (length(hits)) {
@@ -172,6 +180,7 @@
 # include choices recommended by a pack author for its example.
 .compact_guide <- function(g) {
   .activation_hint(g)
+  if (length(g$walkthrough)) cat("Pack guide  ", g$walkthrough, "\n", sep = "")
   spec <- g$interface
   emit <- function(label, values) {
     if (length(values)) cat(paste(strwrap(paste0(label, "  ", paste(values, collapse = ", ")),

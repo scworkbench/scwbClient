@@ -55,6 +55,9 @@ arguments, defaults, the call template, named outputs and the declared algorithm
 and definition when available. Use \code{format = "list"} to retrieve the
 guide silently. The call_text field includes named output selectors, call is an R expression,
 and parameters and outputs are named lists.
+The \code{walkthrough} field is the installed path of the owning pack's
+optional Markdown guide, or \code{NULL}. Inspect the guide with
+\code{readLines(guide$walkthrough)} when present. Discovery does not execute it.
 When core declares scientific arguments, inspect
 \code{guide$interface$scientific_arguments} for their role, scope, origin
 and accepted forms. The printed guide summarizes these fields. Ambiguous names raise

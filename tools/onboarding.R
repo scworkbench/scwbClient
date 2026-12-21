@@ -21,7 +21,10 @@ run <- function(name, lines, dir) {
 root <- tempfile("guides-")
 dir.create(root)
 for (name in c("FIRST_ANALYSIS", "RNA_MAP_TUTORIAL")) {
-  text <- unlist(blocks(file.path(guides, paste0(name, ".md"))))
+  doc <- if (name == "RNA_MAP_TUTORIAL")
+    system.file("scworkbench","guides","matrix_log_normalize.md",package="scwbRNA",mustWork=TRUE)
+  else file.path(guides, paste0(name, ".md"))
+  text <- unlist(blocks(doc))
   stopifnot(length(text) > 10L)
   run(name, text, root)
 }
@@ -31,11 +34,15 @@ stopifnot(file.rename(file.path(root, sub("-maps[.]pdf$", "", maps)),
                       file.path(root, "example.bundle")))
 intro <- blocks(file.path(guides, "AGENT_OPERATOR_GUIDE.md"))[[1]]
 stopifnot(any(grepl("scwbClient::scwb_open", intro, fixed = TRUE)))
-run("inspect", c(intro, "stopifnot(!is.null(guide$example), file.exists(guide$example$path))"), root)
+run("inspect", c(intro, "stopifnot(is.call(guide$call))"), root)
 # Check the printed handoff in two separate R processes.
 primitive_dir <- tempfile("primitive-guides-")
 dir.create(primitive_dir)
-steps <- blocks(file.path(guides, "PRIMITIVES.md"))
+run("core_stage", blocks(file.path(guides, "PRIMITIVES.md"))[[1]], primitive_dir)
+run("core_reopen", blocks(file.path(guides, "PRIMITIVES.md"))[[2]], primitive_dir)
+primitive_dir <- tempfile("pack-guides-")
+dir.create(primitive_dir)
+steps <- blocks(system.file("scworkbench","guides","umap_fit.md",package="scwbRepresentation",mustWork=TRUE))
 stopifnot(length(steps) == 2L)
 run("primitive_fit", steps[[1]], primitive_dir)
 run("primitive_reopen", c(steps[[2]],
@@ -77,10 +84,10 @@ for (name in c("METADATA_IMPORT", "IMPORT_DATA", "CONTINUE_ANALYSIS", "DISCOVERY
   stopifnot(length(text) > 0L)
   run(name, text, tasks)
 }
-stopifnot(file.size(file.path(tasks, "pca-coordinates.tsv")) > 0)
+stopifnot(file.size(file.path(tasks, "labels.tsv")) > 0)
 run("leave_checkpoint", c(
-  'wb <- scwbClient::scwb_open("example.bundle", packs = "scwbRepresentation")',
-  'fit <- wb$ops$scwbrepresentation$pca_fit(matrix="logrna", n_components=4L, seed=2L, space_id_out="checkpoint_pca")',
+  'wb <- scwbClient::scwb_open("labels.bundle")',
+  'out <- wb$ops$core$metadata_cell_vector(source_column="group", vector_name="second")',
   'wb$close()'), tasks)
 recovery <- blocks(file.path(guides, "SESSION_RECOVERY.md"))
 stopifnot(length(recovery) == 4L)
