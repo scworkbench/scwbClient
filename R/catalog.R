@@ -77,6 +77,7 @@
     ops[[ns]][[name]] <- .bind(ctx, specs[[id]], generation)
   }
   for (ns in ls(ops, all.names = TRUE)) lockEnvironment(ops[[ns]], bindings = TRUE)
+  .bind_short_names(ops)
   lockEnvironment(ops, bindings = TRUE)
   ctx$examples <- .example_index(.registry(), specs)
   ctx$specs <- specs
