@@ -357,10 +357,11 @@ history check. Confirm actual training settings using a retained fit summary.
 For a possibly active writer, call `scwb_status(path)` before opening the bundle.
 
 Use `scwb_open(path, read_only = TRUE)` for a short working read on Linux.
-SQLite can consult its WAL while another process computes. You see committed
-results only. All clients must use the same updated core on local storage.
-Publication waits for open readers and can time out. Close with `wb$close()`
-immediately after fetching data. A dashboard should fetch and close for
+You can read committed results while another process checks the source,
+takes a session snapshot or computes privately. SQLite can consult its WAL.
+All clients must use the same updated core on local storage.
+Publication requires exclusive access and can time out or fail immediately.
+Close with `wb$close()` as soon as you fetch the data. A dashboard should fetch and close for
 each refresh, then draw from the returned values. Retry after an exclusive
 writer finishes. Never remove WAL or SHM files.
 
