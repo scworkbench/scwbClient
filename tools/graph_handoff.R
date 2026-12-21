@@ -41,7 +41,8 @@ stopifnot(identical(keys, wb$keys(x)), inherits(try(wb$edges(x$graph, 1L),silent
 f <- tempfile(fileext=".tsv.gz")
 wb$export(x$graph,f)
 edges <- read.delim(f)
-stopifnot(identical(wb$data(x$graph), wb$edges(x$graph)))
+stopifnot(identical(wb$data(x$graph), wb$edges(x$graph)),
+          identical(x$graph$edges(), wb$edges(x$graph)))
 d <- as.matrix(dist(z))
 stopifnot(nrow(edges)>0,all(edges$direction=="undirected"),
   max(abs(edges$distance-d[cbind(edges$source,edges$target)]))<1e-10,

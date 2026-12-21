@@ -9,24 +9,27 @@ b <- scworkbench::wb_init_bundle(path)
 invisible(scworkbench::wb_define_cells(b, ids))
 invisible(scworkbench::wb_attach_matrix(b, "rna", counts, feature_type = "gene"))
 scworkbench::wb_close_bundle(b)
-wb <- scwb_open(path, packs = c("scwbRNA", "scwbRepresentation",
-  "scwbNetworks", "scwbStatistics"), progress = FALSE)
-rna <- wb$ops$scwbrna
-rep_ops <- wb$ops$scwbrepresentation
-nets <- wb$ops$scwbnetworks
-norm <- rna$matrix_log_normalize(matrix = "rna", output_matrix_id = "logrna")
-fit <- rep_ops$pca_fit(matrix = norm, n_components = 5L, seed = 1L)
-nn <- rep_ops$knn_neighbors(space = fit, query_cells = ids,
+wb <- scwb_open(path, packs = c("scwbRNA", "scwbRepresentation"), progress = FALSE)
+available <- wb$search("Leiden")
+stopifnot("scwbnetworks::graph_communities" %in% available$operation,
+          is.null(wb$ops$graph_communities))
+wb$activate("scwbNetworks", "scwbStatistics")
+op <- wb$ops
+norm <- op$matrix_log_normalize(matrix = "rna", output_matrix_id = "logrna")
+fit <- op$pca_fit(matrix = norm, n_components = 5L, seed = 1L)
+latent <- fit$space
+stopifnot(identical(latent$cells(), ids), identical(norm$matrix$cells(), ids))
+nn <- op$knn_neighbors(space = fit, query_cells = latent$cells(),
   candidate_cells = ids, k = 6L, include_query = TRUE, backend = "rann_exact")
-graph <- nets$graph_from_neighbors(neighbors = nn, k = 5L,
+graph <- op$graph_from_neighbors(neighbors = nn, k = 5L,
   symmetrize = "union", weighting = "inverse_distance")
-groups <- nets$graph_communities(source = graph, weight_attribute = "weight",
+groups <- op$graph_communities(source = graph, weight_attribute = "weight",
   resolution = 1.2, iterations = 2L, seed = 4L)
-labels <- nets$communities_to_cells(memberships = groups, space = fit)
-sample <- rna$cell_suffix_label()
-result <- wb$ops$scwbstatistics$cell_vector_association(a = labels, b = sample,
+labels <- op$communities_to_cells(memberships = groups, space = fit)
+sample <- op$cell_suffix_label()
+result <- op$cell_vector_association(a = labels, b = sample,
   method = "chisq")
-inputs <- function(ref) wb$history(ref)$run$inputs$user_inputs
+inputs <- function(ref) ref$history()$run$inputs$user_inputs
 stopifnot(identical(inputs(fit$space)$matrix$output, "matrix"),
   identical(inputs(nn$neighbors)$space$output, "space"),
   identical(inputs(graph$result)$neighbors$output, "neighbors"),
