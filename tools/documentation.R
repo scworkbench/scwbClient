@@ -23,8 +23,10 @@ for (op in operations) {
   stopifnot(file.exists(g$example$path), all(g$example$arguments %in% names(as.list(g$call))))
   for (out in spec$produces)
     stopifnot(nzchar(out$description), any(grepl(out$description, lines, fixed = TRUE)))
+  # Scientific roles can repeat a parameter name in a separate section.
+  arguments <- lines[seq_len(min(which(lines %in% c("Scientific arguments", "Outputs"))) - 1L)]
   for (p in spec$params) {
-    line <- lines[startsWith(lines, paste0("  ", p$name, " ("))]
+    line <- arguments[startsWith(arguments, paste0("  ", p$name, " ("))]
     stopifnot(length(line) == 1L, grepl(p$help, line, fixed = TRUE))
     if (length(p$min)) stopifnot(grepl(paste(">=", p$min), line, fixed = TRUE))
     if (length(p$max)) stopifnot(grepl(paste("<=", p$max), line, fixed = TRUE))
