@@ -74,20 +74,24 @@ stopifnot(identical(full$rationale,note$description),
   identical(note$inputs,full$inputs))
 reader$close()
 stopifnot(wb_bundle_validation_report(path,"recipient")$ok)
-# Exercise the documented graph and partition evidence on the same bundle.
+# Exercise graph and partition evidence directly. Core guides are pack-neutral.
 wb <- scwb_open(path, packs=c("scwbRepresentation","scwbNetworks"))
 space <- wb$get(s$space$key)
-guide <- readLines(system.file("onboarding","RECIPES.md",package="scworkbench"))
-# The example exports an edge table. Isolate it from previous invocations.
-original_dir <- setwd(tempdir())
-starts <- grep("^```r$",guide)
-ends <- grep("^```$",guide)
-for (i in starts) {
-  lines <- guide[(i+1L):(min(ends[ends>i])-1L)]
-  if (any(grepl("graph_from_neighbors|wb\\$decide",lines)))
-    eval(parse(text=lines))
-}
-setwd(original_dir)
+nets <- wb$ops$scwbnetworks
+nn <- wb$ops$scwbrepresentation$knn_neighbors(space=space, k=20L,
+  include_self=FALSE, backend="rann_exact")
+g <- nets$graph_from_neighbors(neighbors=nn, k=20L,
+  symmetrize="union", weighting="inverse_distance")
+cl <- nets$graph_communities(source=g, weight_attribute="weight",
+  resolution=1.2, iterations=2L, seed=4L)
+groups <- nets$communities_to_cells(memberships=cl, space=space)$clusters
+saved <- wb$keep(graph=g$result, groups=groups, memberships=cl$memberships,
+  communities=cl$communities, summary=cl$run_summary)
+wb$export(saved$graph, tempfile(fileext=".tsv.gz"))
+partition <- wb$decide("Keep the current partition for review",
+  "Compare a second resolution on this same weighted graph.",
+  list(graph=saved$graph, partition=saved$groups), "Tutorial analyst",
+  uncertainty="Population exclusions still need review.")
 stopifnot(nrow(wb$decisions(saved$graph))==1L,
   identical(wb$decisions(saved$groups),wb$decisions(saved$graph)))
 title <- "Use five dimensions"
