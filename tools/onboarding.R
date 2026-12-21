@@ -82,4 +82,15 @@ run("leave_checkpoint", c(
   'wb <- scwbClient::scwb_open("example.bundle", packs = "scwbRepresentation")',
   'fit <- wb$ops$scwbrepresentation$pca_fit(matrix="logrna", n_components=4L, seed=2L, space_id_out="checkpoint_pca")',
   'wb$close()'), tasks)
-run("recover", unlist(blocks(file.path(guides, "SESSION_RECOVERY.md"))), tasks)
+recovery <- blocks(file.path(guides, "SESSION_RECOVERY.md"))
+stopifnot(length(recovery) == 4L)
+# The retained-fit branch starts with an existing fit. Exercise its selectors
+# on PCA outputs in a private bundle so CPU-only installations can run it.
+restart <- tempfile("restart-")
+dir.create(restart)
+run("restart_save", c(setup,
+  'wb <- scwbClient::scwb_open("example.bundle", packs="scwbRepresentation")',
+  'fit <- wb$ops$pca_fit(matrix="rna", n_components=4L, seed=2L)',
+  recovery[[2]]), restart)
+run("restart_read", recovery[[3]], restart)
+run("recover", c(recovery[[1]], recovery[[4]]), tasks)

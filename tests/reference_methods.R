@@ -26,6 +26,8 @@ saved <- v$keep()
 stopifnot(inherits(saved,"scwb_ref"), identical(saved$data(),read()),
           identical(v$describe()$state, "retained"), !"keep" %in% v$methods())
 reject(saved$keep())
+stopifnot("certificate" %in% saved$methods(), is.list(saved$certificate()),
+          identical(saved$cells(),ids))
 keys <- wb$keys(saved)
 copy <- unserialize(serialize(saved, NULL))
 reject(copy$data())

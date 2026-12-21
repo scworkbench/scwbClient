@@ -14,6 +14,12 @@ for the result type, key and current state, \code{ref$history()} for its run
 and \code{ref$preview(n = 6L)} for a preview. Where available,
 \code{ref$data()} retrieves the scientific value and
 \code{ref$edges(max_edges = 1000000L)} exports a retained graph's edges.
+Use \code{ref$certificate()} on a retained result for its core provenance certificate.
+This can require integrity checks. For a matrix or space use \code{ref$cells()}
+and \code{ref$dimensions()}. Matrices also support \code{ref$features()}.
+Cell vectors provide \code{ref$cells()}. On a table, use \code{ref$columns()}.
+For a feature table with a canonical text feature ID column,
+\code{ref$features()} gives the unique IDs in order of first appearance.
 The corresponding workbench methods remain available.
 
 \code{saved <- ref$keep()} publishes one selected output with its required
