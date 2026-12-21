@@ -80,6 +80,7 @@
   .bind_short_names(ops)
   lockEnvironment(ops, bindings = TRUE)
   ctx$examples <- .example_index(.registry(), specs)
+  ctx$installed <- NULL
   ctx$specs <- specs
   ctx$registry <- .registry()
   ctx$generation <- generation
@@ -90,24 +91,25 @@
 .find_op <- function(ctx, id) {
   .check_catalog(ctx)
   if (!.text(id)) .abort("Specify an operation name.")
-  ids <- names(ctx$specs)
+  specs <- .catalog_specs(ctx)
+  ids <- names(specs)
   hits <- if (id %in% ids) id else ids[sub("^.*::", "", ids) == id]
   if (!length(hits))
-    .abort("Unknown operation ", id, ". Use wb$search() to inspect activated packs.")
+    .abort("Unknown operation ", id, ". Use wb$search() to inspect installed packs.")
   if (length(hits) > 1L) {
     choices <- paste0('wb$guide("', hits, '", format = "list")')
     stop(errorCondition(paste0("Ambiguous operation ", id, ". Choose a qualified name: ",
       paste(choices, collapse = " or ")), class = "scwb_ambiguous_operation",
       candidates = hits, call = NULL))
   }
-  ctx$specs[[hits]]
+  specs[[hits]]
 }
 
 .deprecated_op <- function(spec) {
   identical(spec[["method"]]$capabilities$lifecycle, "deprecated")
 }
 
-.search <- function(ctx, query, filters, produces, from, include_deprecated, explain) {
+.search <- function(ctx, query, filters, produces, from, include_deprecated, explain, scope) {
   .check_catalog(ctx)
   if (!is.character(query) || length(query) != 1L || is.na(query)) .abort("Supply one search string.")
   if (!is.null(produces) && !.text(produces)) .abort("Supply one output primitive kind.")
@@ -124,7 +126,7 @@
         identical(p$primitive_kind, produces), logical(1)))) &&
       (is.null(from) || any(vapply(spec$inputs, function(p)
         .accepts(p$kind, from$kind), logical(1))))
-  }, ctx$specs)
+  }, .catalog_specs(ctx, scope))
   scores <- vapply(specs, .score, numeric(1), query = query)
   hits <- if (length(scores)) order(-scores, names(specs)) else integer()
   specs <- specs[hits[scores[hits] > 0]]
@@ -154,7 +156,7 @@
       message("No exact capability match. Try explain = TRUE to inspect conflicts and missing declarations.")
   }
   rownames(out) <- NULL
-  out
+  .availability(ctx, out)
 }
 
 .help_op <- function(spec, examples = list()) {

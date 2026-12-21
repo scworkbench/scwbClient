@@ -12,7 +12,7 @@ if (requireNamespace("BPCells",quietly=TRUE)) invisible(scworkbench::wb_attach_m
   feature_type="gene",cell_ids=ids[1:10]))
 scworkbench::wb_close_bundle(b)
 wb <- scwb_open(path,read_only=TRUE)
-stopifnot(nrow(wb$suggest(limit=Inf))==nrow(wb$search()),
+stopifnot(nrow(wb$suggest(limit=Inf))==nrow(wb$search(scope="active")),
           nrow(wb$suggest(query="no-such-method"))==0L,
           nrow(wb$suggest(limit=1))==1L,
           inherits(try(wb$suggest(limit=0),silent=TRUE),"try-error"))

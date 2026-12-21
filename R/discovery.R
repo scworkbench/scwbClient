@@ -83,7 +83,7 @@
   sum(hits) + 10 * (tolower(query) %in% c(op, x$op_name)) + 0.5 * produces
 }
 
-.suggest <- function(ctx, from, query, limit) {
+.suggest <- function(ctx, from, query, limit, scope) {
   .check_catalog(ctx)
   if (!is.character(query) || length(query) != 1L || is.na(query))
     .abort("Supply one search string.")
@@ -91,7 +91,7 @@
       limit < 1 || limit != floor(limit)) .abort("Use a positive integer limit or Inf.")
   if (!is.null(from)) from <- .resolve(ctx, from)
   known <- .inventory(ctx)
-  rows <- lapply(ctx$specs, function(spec) {
+  rows <- lapply(.catalog_specs(ctx, scope), function(spec) {
     if (.deprecated_op(spec)) return(NULL)
     score <- .score(spec, query)
     if (!score) return(NULL)
@@ -112,13 +112,13 @@
                available = length(intersect(required, available)), nparams = length(params))
   })
   rows <- Filter(Negate(is.null), rows)
-  if (!length(rows)) return(data.frame(operation = character(), accepts = character(),
-    missing_inputs = character(), required_params = character(), outputs = character()))
+  if (!length(rows)) return(.availability(ctx, data.frame(operation = character(), accepts = character(),
+    missing_inputs = character(), required_params = character(), outputs = character())))
   x <- do.call(rbind, unname(rows))
   ord <- order(-x$score, x$missing, -x$matched, x$nparams, x$available, x$operation)
   ans <- x[ord[seq_len(min(limit, nrow(x)))], 1:5, drop = FALSE]
   rownames(ans) <- NULL
-  ans
+  .availability(ctx, ans)
 }
 
 .guide <- function(ctx, operation, from, display = TRUE) {
@@ -130,7 +130,8 @@
     if (!length(slots)) .abort("This result does not match an input kind of ", spec$op_name)
     if (length(slots) > 1L) .abort("Multiple matching inputs. Choose explicitly from ", paste(slots, collapse = ", "))
   } else slots <- character()
-  example <- ctx$examples[[spec$op_name]]
+  info <- .availability(ctx, data.frame(operation = spec$op_name))
+  example <- if (info$active) ctx$examples[[spec$op_name]] else .installed(ctx)$examples[[spec$op_name]]
   required <- unique(c(.required(spec$inputs), slots, example$arguments,
     vapply(Filter(function(p) isTRUE(p$required), spec$params), function(p) p$name, character(1))))
   parts <- strsplit(spec$op_name, "::", fixed = TRUE)[[1]]
@@ -147,11 +148,13 @@
       deparse1(call("$", quote(result), as.name(n)), backtick = TRUE), character(1))
     call_text <- paste0("result <- ", call_text, "\n# Outputs: ", paste(selectors, collapse = ", "))
   }
-  result <- list(call = template, inputs = hits, interface = spec, example = example,
+  result <- list(package = info$package, active = info$active, activate = info$activate,
+                 call = template, inputs = hits, interface = spec, example = example,
                  operation = spec$op_name, call_text = call_text,
                  required = required, outputs = spec$produces,
                  parameters = .named(spec$params, vapply(spec$params, function(p) p$name, character(1))))
   if (!display) return(result)
+  .activation_hint(result)
   cat("Call template (replace choose_* with your choices)\n",
       call_text, "\n", sep = "")
   if (length(hits)) {
@@ -161,13 +164,14 @@
   if (length(slots) && from$kind %in% c("space", "space_2d"))
     cat("Inspect this embedding with wb$plot(wb$get(", deparse(from$key), "))\n", sep = "")
   cat("Core validates actual compatibility at execution.\n")
-  .help_op(spec, ctx$examples)
+  .help_op(spec, if (info$active) ctx$examples else .installed(ctx)$examples)
   invisible(result)
 }
 
 # Use the contract for required arguments. The template can additionally
 # include choices recommended by a pack author for its example.
 .compact_guide <- function(g) {
+  .activation_hint(g)
   spec <- g$interface
   emit <- function(label, values) {
     if (length(values)) cat(paste(strwrap(paste0(label, "  ", paste(values, collapse = ", ")),

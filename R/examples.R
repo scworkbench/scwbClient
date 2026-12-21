@@ -31,7 +31,7 @@
   spec <- g$interface
   ns <- strsplit(spec$op_name, "::", fixed = TRUE)[[1]]
   pack <- if (length(ns) == 1L) character() else
-    ctx$registry$package[ctx$registry$namespace == ns[1L]]
+    g$package
   setup <- substitute(wb <- scwbClient::scwb_open("example.bundle", packs = pack))
   path <- g$example$path
   script <- if (!is.null(path)) readLines(path, encoding = "UTF-8", warn = FALSE)

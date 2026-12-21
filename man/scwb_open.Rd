@@ -77,6 +77,7 @@ pass a single named output.
     Use a key with \code{wb$get()} or an imported matrix or space ID directly.
     Type matching alone does not guarantee scientific or lifecycle compatibility.}
   \item{\code{wb$help(operation)}}{Print a signature and return the core interface invisibly.}
+  \item{\code{wb$activate(...)}}{Activate trusted installed packs by package name and refresh callable handles. See \link{discovery}.}
   \item{\code{wb$refresh(packs = character())}}{Activate additional packs and
     rebuild the operation functions. Reacquire previously captured functions.}
   \item{\code{wb$ops$namespace$operation(...)}}{Run an operation. Unqualified

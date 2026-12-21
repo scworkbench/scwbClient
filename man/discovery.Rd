@@ -3,12 +3,26 @@
 \title{Discover operations and inspect candidate inputs}
 \description{
 Use methods on a client returned by \code{\link{scwb_open}}. Suggestions are
-deterministic and local. They use the registered catalog, current bundle and
+deterministic and local. They use operation declarations, the current bundle and
 staged results. They never run an operation.
 }
 \section{Methods}{
+Search and guides include installed packs by default. Suggestions default to
+activated packs. Select \code{scope = "active"} or \code{scope = "all"}
+when searching or suggesting. Results include \code{package}, \code{active}
+and \code{activate}. For example, try \code{wb$search("Leiden")}, then
+\code{wb$guide("scwbnetworks::graph_communities", format = "compact")}.
+The first all-pack lookup reads visible R library declarations and caches
+them until \code{wb$refresh()}. A preview does not load an inactive pack,
+verify its runner or guarantee the package will activate.
+
+\code{wb$activate("scwbNetworks")} loads trusted package code and refreshes
+\code{wb$ops}. Supply several names as separate arguments or a character
+vector. Activation applies to this R process. Refresh other open clients before
+using them. Reacquire operation handles after activation.
+
 \code{wb$search(query = "", ..., produces = NULL, from = NULL,
-include_deprecated = FALSE, explain = FALSE)} restricts candidates by exact
+include_deprecated = FALSE, explain = FALSE, scope = c("all", "active"))} restricts candidates by exact
 output primitive kind and by input kind matching a reference. Supply
 capabilities as named string arguments. With \code{explain = TRUE}, the
 table includes rows with conflicting or missing declarations, showing
@@ -19,7 +33,7 @@ from search and suggestions by default. Include them in search explicitly
 or select one directly by name. Use \code{wb$help()} for its replacement.
 
 
-\code{wb$suggest(from = NULL, query = "", limit = 10L)} returns a ranked
+\code{wb$suggest(from = NULL, query = "", limit = 10L, scope = c("active", "all"))} returns a ranked
 data frame. Supply one output reference as \code{from} to require a matching
 input kind. An optional text query matches terms in names, titles, intents,
 descriptions and signatures. Use \code{limit = Inf} to show all hits.

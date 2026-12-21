@@ -170,9 +170,15 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb <- new.env(parent = emptyenv())
   class(wb) <- "scwb_client"
   wb$refresh <- function(packs = character()) .refresh(ctx, wb, packs)
+  wb$activate <- function(...) {
+    packs <- list(...)
+    if (!length(packs) || !all(vapply(packs, function(p) is.character(p) && length(p) > 0L, logical(1))))
+      .abort("Supply installed pack package names.")
+    .refresh(ctx, wb, unlist(packs, use.names = FALSE))
+  }
   wb$search <- function(query = "", ..., produces = NULL, from = NULL,
-                         include_deprecated = FALSE, explain = FALSE)
-    .search(ctx, query, list(...), produces, from, include_deprecated, explain)
+                         include_deprecated = FALSE, explain = FALSE, scope = c("all", "active"))
+    .search(ctx, query, list(...), produces, from, include_deprecated, explain, match.arg(scope))
   wb$method <- function(operation, format = c("text", "list"), section = NULL)
     .method(.find_op(ctx, operation), match.arg(format), section)
   wb$validation <- function(operation, format = c("text", "list"))
@@ -182,7 +188,8 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$overview <- function() .overview(ctx)
   wb$help <- function(operation) .help_op(.find_op(ctx, operation), ctx$examples)
   wb$inputs <- function(operation) .inputs(ctx, .find_op(ctx, operation))
-  wb$suggest <- function(from = NULL, query = "", limit = 10L) .suggest(ctx, from, query, limit)
+  wb$suggest <- function(from = NULL, query = "", limit = 10L, scope = c("active", "all"))
+    .suggest(ctx, from, query, limit, match.arg(scope))
   wb$guide <- function(operation, from = NULL, format = c("text", "list", "compact")) {
     format <- match.arg(format)
     if (format == "compact") return(.compact_guide(.guide(ctx, operation, from, display = FALSE)))
