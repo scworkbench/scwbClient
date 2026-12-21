@@ -47,3 +47,13 @@ shown <- capture.output(scwbClient:::.help_op(spec))
 stopifnot(!any(grepl("Scientific arguments", plain, fixed = TRUE)),
           any(grepl("features (feature_groups, scope matrix, origin manual) vector or named list",
                     shown, fixed = TRUE)))
+
+# Pack-defined columns are discoverable before running the operation.
+spec$produces <- list(scores = list(primitive_kind = "obs_table", durability_role = "result",
+  columns = list(score = list(name = "score", type = "double",
+                             description = "Mean signal", when = "signal available"))))
+shown <- capture.output(scwbClient:::.help_op(spec))
+compact <- capture.output(scwbClient:::.compact_guide(list(
+  interface = spec, active = TRUE, outputs = spec$produces, call_text = "demo()")))
+stopifnot(any(grepl("score (double) Mean signal [signal available]", shown, fixed = TRUE)),
+          any(grepl("$scores columns score", compact, fixed = TRUE)))

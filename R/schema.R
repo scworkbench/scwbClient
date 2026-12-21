@@ -6,6 +6,7 @@ scwb_schema <- function(method = NULL) {
     decision = list(
       capsule_id = "character", supersedes = "character or NA",
       superseded_by = "character or NA",
+      evidence = "named list indexed by input_name, each value a retained scwb_ref or NULL",
       fields = list(evidence_keys = "named list of retained keys indexed by input_name"),
       inputs = list(type = "data.frame", order = "input_order (one-based)",
         columns = c(input_order = "integer", input_name = "character",

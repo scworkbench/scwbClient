@@ -230,6 +230,11 @@
     out <- spec$produces[[nm]]
     detail <- if (.text(out$description)) paste0(" ", out$description) else ""
     cat("  $", nm, " (", out$primitive_kind, ", ", out$durability_role, ")", detail, "\n", sep = "")
+    for (column in out[["columns"]]) {
+      condition <- if (.text(column$when)) paste0(" [", column$when, "]") else ""
+      cat("    ", column$name, " (", column$type, ") ", column$description,
+          condition, "\n", sep = "")
+    }
   }
   if (!is.null(spec[["method"]]))
     cat('Method details   wb$method("', spec$op_name, '")\n', sep = "")

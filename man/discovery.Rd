@@ -61,6 +61,11 @@ arguments, defaults, the call template, named outputs and the declared algorithm
 and definition when available. Use \code{format = "list"} to retrieve the
 guide silently. The call_text field includes named output selectors, call is an R expression,
 and parameters and outputs are named lists.
+For a pack that declares columns, inspect
+\code{guide$outputs[[output_name]]$columns}. The names give column order.
+Each entry records its name, R type, description and optional condition
+\code{when}. The compact guide prints names and the full guide explains each
+field. Missing column documentation does not imply an empty table.
 The \code{walkthrough} field is the installed path of the owning pack's
 optional Markdown guide, or \code{NULL}. Inspect the guide with
 \code{readLines(guide$walkthrough)} when present. Discovery does not execute it.

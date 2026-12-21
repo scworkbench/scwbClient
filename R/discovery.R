@@ -212,6 +212,10 @@
     if (length(tip)) emit("Tip", sub("^> Tip: ", "", tip[[1L]]))
   }
   cat(g$call_text, "\n", sep = "")
+  for (name in names(g$outputs)) {
+    columns <- g$outputs[[name]][["columns"]]
+    if (length(columns)) emit(paste0("$", name, " columns"), names(columns))
+  }
   m <- spec[["method"]]
   emit("Algorithm", m$algorithm)
   emit("Definition", m$definition)

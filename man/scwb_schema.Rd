@@ -18,6 +18,9 @@ operation parameters. For example, after building a graph with \code{k = 5L},
 \code{saved <- wb$keep(network = result)} returns a named collection of retained
 references. Save \code{saved$network$key} for reuse with \code{wb$get()}.
 Use \code{nrow(wb$edges(saved$network))} to count edges of a retained graph.
+Use \code{wb$decision(id)$evidence[[label]]} for the bound result reference.
+The reference exposes \code{$kind} and \code{$id}. A missing reference is
+\code{NULL}. The raw input table describes storage entities.
 See \link{decisions} for ordered evidence and \link{result_data} for result formats.
 }
 \examples{
