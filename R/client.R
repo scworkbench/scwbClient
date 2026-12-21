@@ -176,6 +176,7 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
       .abort("Supply installed pack package names.")
     .refresh(ctx, wb, unlist(packs, use.names = FALSE))
   }
+  wb$methods <- scwb_methods
   wb$search <- function(query = "", ..., produces = NULL, from = NULL,
                          include_deprecated = FALSE, explain = FALSE, scope = c("all", "active"))
     .search(ctx, query, list(...), produces, from, include_deprecated, explain, match.arg(scope))

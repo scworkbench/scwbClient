@@ -4,6 +4,8 @@ Start with `scwbClient::scwb_help()` before opening a bundle. Use `scwbClient::s
 
 Use `scwbClient::scwb_help("primitives")` to connect operations across sessions. A primitive is a typed scientific object. Pass its reference such as `fit$space` to the next method, ask it for cell IDs with `fit$space$cells()`, inspect values with `fit$space$preview()` and reopen retained results with `wb$get(key)`.
 
+Call `scwbClient::scwb_methods()` for the complete reference method catalogue, even before opening a bundle. Use `wb$methods("graph")` for one kind and `ref$methods()` for a particular result. For a retained graph, `ref$nodes()` includes isolated nodes. Inspect `ref$bindings()` before interpreting node IDs as cells.
+
 An R client for working with an existing scworkbench bundle. Activated packs supply callable functions. The client maintains a durable session, and core records the operations and dependencies.
 
 ## Install

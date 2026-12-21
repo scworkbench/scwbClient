@@ -21,7 +21,7 @@
     if (readable) "data",
     if (graph && readable) "edges",
     if (!ctx$read_only && current$state == "staged") "keep",
-    names(.axis_methods(ctx, ref)))
+    if (!graph || readable) names(.intrinsic_methods(ctx, current)))
 }
 
 # Bind only the reference and method name, even for an extracted method.
@@ -45,7 +45,10 @@
       retained <- .keep(.ref_client(ref), list(ref), .prefix, .description, .include, .warn)
       unclass(retained)[[1L]]
     },
-    function(...) .axis_methods(.ref_client(ref), ref)[[name]](...))
+    function(...) {
+      ctx <- .ref_client(ref)
+      .intrinsic_methods(ctx, ref)[[name]](...)
+    })
 }
 
 `$.scwb_ref` <- function(x, name) {

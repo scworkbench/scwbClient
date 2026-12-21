@@ -9,6 +9,7 @@ Keep that client open while using the reference. For example, after a fit
 use \code{latent <- fit$space} and \code{latent$methods()}.
 }
 \details{
+Use \code{\link{scwb_methods}()} for the full list by primitive kind.
 \code{ref$methods()} returns available method names. Use \code{ref$describe()}
 for the result type, key and current state, \code{ref$history()} for its run
 and \code{ref$preview(n = 6L)} for a preview. Where available,

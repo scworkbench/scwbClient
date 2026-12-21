@@ -60,6 +60,7 @@ pass a single named output.
     detects WAL sidecars, finalize a writable copy after closing all writers.
     Leave SQLite sidecars intact.}
   \item{\code{wb$summary()}}{Bundle, pack and current workspace information.}
+  \item{\code{wb$methods(kind = NULL)}}{List primitive reference methods. See \code{\link{scwb_methods}}.}
   \item{\code{wb$search(query = "", ...)}}{Search operation names, titles and descriptions. Extra named strings require exact capability matches. For
     \code{produces}, \code{from}, \code{explain} and \code{include_deprecated}
     see \link{discovery}.}
