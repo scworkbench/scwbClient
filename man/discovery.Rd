@@ -35,8 +35,10 @@ unsuitable even when no required kind is missing.
 input. Use a staged or retained key with \code{wb$get(key)} in this client.
 When there is no key, use the bundle identifier shown.
 
-\code{wb$guide(operation, from = NULL, format = c("text", "list"))} prints a call template, counts and
-parameter help by default. Use \code{format = "list"} to retrieve the
+\code{wb$guide(operation, from = NULL, format = c("text", "list", "compact"))} prints a call template, counts and
+parameter help by default. Use \code{format = "compact"} for required
+arguments, defaults, the call template, named outputs and the declared algorithm
+and definition when available. Use \code{format = "list"} to retrieve the
 guide silently. The call_text field includes named output selectors, call is an R expression,
 and parameters and outputs are named lists.
 When core declares scientific arguments, inspect

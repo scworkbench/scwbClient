@@ -164,3 +164,35 @@
   .help_op(spec, ctx$examples)
   invisible(result)
 }
+
+# Use the contract for required arguments. The template can additionally
+# include choices recommended by a pack author for its example.
+.compact_guide <- function(g) {
+  spec <- g$interface
+  emit <- function(label, values) {
+    if (length(values)) cat(paste(strwrap(paste0(label, "  ", paste(values, collapse = ", ")),
+      width = 94L, exdent = 2L), collapse = "\n"), "\n", sep = "")
+  }
+  cat(spec$op_name, "\n", sep = "")
+  if (.deprecated_op(spec)) emit("Deprecated. Use", spec$method$capabilities$replacement)
+  required <- defaults <- optional <- character()
+  for (key in .schema(spec)) {
+    entries <- list(spec$inputs[[key]], g$parameters[[key]], spec$controls[[key]])
+    declared <- Filter(function(p) "default" %in% names(p), entries)
+    if (any(vapply(entries, function(p) isTRUE(p$required), logical(1)))) {
+      required <- c(required, key)
+    } else if (length(declared)) {
+      defaults <- c(defaults, paste0(key, "=", deparse1(declared[[1]]$default)))
+    } else optional <- c(optional, key)
+  }
+  emit("Required", if (length(required)) required else "(none)")
+  emit("Defaults", defaults)
+  emit("Optional", optional)
+  cat(g$call_text, "\n", sep = "")
+  m <- spec[["method"]]
+  emit("Algorithm", m$algorithm)
+  emit("Definition", m$definition)
+  if (!length(c(m$algorithm, m$definition)))
+    emit("Description", spec$description)
+  invisible(g)
+}

@@ -158,6 +158,7 @@ Continue with the open client from the preceding example. Use the same functions
 ```r
 wb$suggest(saved$pca)
 wb$search("neighbor", from = saved$pca, produces = "obs_table")
+wb$guide("knn_neighbors", from = saved$pca, format = "compact")
 guide <- wb$guide("scwbrepresentation::knn_neighbors", from = saved$pca, format = "list")
 print(guide$call_text)  # includes exact result selectors declared by the operation
 print(names(guide$parameters))
@@ -165,7 +166,7 @@ print(names(guide$outputs))
 wb$inputs("knn_neighbors")
 ```
 
-Suggestions match the active catalog and the available types, without sending data to an external service. The table shows matching arguments, missing input kinds, required parameters and outputs. A type match is a starting point. Check model family, table schema, cell coverage and the method's scientific assumptions. The default guide prints a call template. The list format returns quietly. When a short name is ambiguous, choose one of the qualified names in the error. Replace every `choose_*` placeholder with your choice. A guide never executes the method.
+Suggestions match the active catalog and the available types, without sending data to an external service. The table shows matching arguments, missing input kinds, required parameters and outputs. A type match is a starting point. Check model family, table schema, cell coverage and the method's scientific assumptions. The default guide prints a call template. The compact view separates required arguments from optional example choices and shows defaults, output selectors and declared method conventions. The list format returns quietly. When a short name is ambiguous, choose one of the qualified names in the error. Replace every `choose_*` placeholder with your choice. A guide never executes the method.
 
 ```r
 ids <- rownames(coords)

@@ -183,8 +183,11 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$help <- function(operation) .help_op(.find_op(ctx, operation), ctx$examples)
   wb$inputs <- function(operation) .inputs(ctx, .find_op(ctx, operation))
   wb$suggest <- function(from = NULL, query = "", limit = 10L) .suggest(ctx, from, query, limit)
-  wb$guide <- function(operation, from = NULL, format = c("text", "list"))
-    .guide(ctx, operation, from, display = match.arg(format) == "text")
+  wb$guide <- function(operation, from = NULL, format = c("text", "list", "compact")) {
+    format <- match.arg(format)
+    if (format == "compact") return(.compact_guide(.guide(ctx, operation, from, display = FALSE)))
+    .guide(ctx, operation, from, display = format == "text")
+  }
   wb$plot <- function(space, ...) .map_plot(ctx, space, ...)
   wb$dotplot <- function(matrix, features, group_by, ...) .dot_plot(ctx, matrix, features, group_by, ...)
   wb$summary <- function() .summary(ctx)

@@ -10,9 +10,12 @@ ops <- w$search(include_deprecated=TRUE)
 stopifnot(length(unique(ops$operation)) > 0L)
 for (op in unique(ops$operation)) {
   quiet <- capture.output(g <- w$guide(op,format="list"))
+  compact <- capture.output(short <- w$guide(op,format="compact"))
+  stopifnot(identical(short$call_text,g$call_text),length(compact)>1L,any(startsWith(compact,"Required")))
+  if (grepl("::markers_wilcox_seurat$",op)) stopifnot(any(grepl("unrounded",compact)),any(grepl("min_pct=",compact)))
   stopifnot(!length(quiet),is.call(g$call),length(parse(text=g$call_text))==1L)
   for (n in names(g$interface$produces))
-    stopifnot(grepl(paste0("result$",n),g$call_text,fixed=TRUE))
+    stopifnot(grepl(paste0("result$",n),g$call_text,fixed=TRUE),any(grepl(paste0("result$",n),compact,fixed=TRUE)))
 }
 for (op in c("peakvi_fit","umap_fit")) {
   display <- capture.output(g <- w$guide(op))
