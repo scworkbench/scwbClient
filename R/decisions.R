@@ -61,6 +61,24 @@
   cap
 }
 
+# External decisions can bind entities without recording a client result key.
+# Keep the binding visible even when we cannot safely reopen its result.
+.decision_evidence <- function(ctx, inputs, keys) {
+  labels <- inputs$input_name
+  .named(lapply(seq_len(nrow(inputs)), function(i) {
+    label <- labels[i]
+    if (!is.list(keys) || sum(names(keys) %in% label) != 1L) return(NULL)
+    key <- keys[[label]]
+    if (!.text(key)) return(NULL)
+    ref <- tryCatch(.retained_ref(ctx, key), error = function(e) NULL)
+    if (is.null(ref) || !identical(ref$key, key) ||
+        !identical(ref$id, inputs$entity_id[i])) return(NULL)
+    kind <- inputs$entity_kind[i]
+    if (identical(kind, ref$storage) ||
+        (identical(kind, "model") && ref$kind == "model_ref")) ref
+  }), labels)
+}
+
 .decision <- function(ctx, id) {
   cap <- scworkbench::wb_capsule(ctx$b, .decision_id(ctx, id))
   rows <- .decision_rows(ctx)
@@ -68,6 +86,7 @@
   for (field in c("title", "status", "supersedes", "superseded_by"))
     cap[[field]] <- rows[[field]][i]
   cap <- .decision_content(cap)
+  cap$evidence <- .decision_evidence(ctx, cap$inputs, cap$fields[["evidence_keys"]])
   all <- scworkbench::wb_capsules(ctx$b)
   reviews <- all$capsule_id[which(all$family_hint == "decision_review")]
   cap$preserved_branches <- Filter(Negate(is.null), lapply(reviews, function(key) {

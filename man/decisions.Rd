@@ -51,6 +51,15 @@ parameters including \code{evidence_keys}. It also includes
 \code{inputs}, \code{relationships} and verified plain-text and Markdown
 \code{reports}. Read a client-created report with \code{$reports$decision}.
 
+\code{wb$decision(id)$evidence} is a named list in input order. Each
+available result is a retained \code{scwb_ref} from this client. For evidence
+labelled \code{graph}, use \code{entry <- wb$decision(id)} and
+\code{g <- entry$evidence$graph}. Inspect the primitive with \code{g$kind},
+the result key with \code{g$key}, the bound entity with \code{g$storage}
+and \code{g$id}, and the graph edges with \code{g$edges()}.
+An entry is \code{NULL} if its key is missing, unavailable or inconsistent
+with its binding. Inspect \code{entry$inputs} for the original record.
+
 \code{wb$decision(id)$inputs} is a data frame with one row per binding.
 Columns in order are \code{input_order} (integer starting at one), then
 \code{input_name}, \code{entity_kind}, \code{entity_id}, \code{content_sha256},
