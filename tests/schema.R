@@ -4,3 +4,4 @@ stopifnot(identical(names(all_schemas), c("decision", "history", "keep", "edges"
           identical(scwb_schema("decision"), all_schemas$decision),
           identical(scwb_schema("data")[["cell_vector"]], "named vector"),
           inherits(try(scwb_schema("dec"), silent = TRUE), "try-error"))
+stopifnot(setequal(names(all_schemas$data), unique(scwb_methods()$kind)))

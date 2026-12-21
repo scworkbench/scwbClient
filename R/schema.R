@@ -1,8 +1,7 @@
 # Describe public access paths without requiring a bundle or activated packs.
 scwb_schema <- function(method = NULL) {
-  kinds <- c("obs_table", "feature_table", "cell_vector", "cell_vector_family",
-             "space", "space_2d", "matrix", "path_2d_family", "space_path_family",
-             "relation_family", "model_ref", "graph")
+  entries <- scworkbench::wb_primitive_catalog_semantic()$primitives
+  kinds <- vapply(entries, function(entry) entry$primitive_kind, character(1))
   schemas <- list(
     decision = list(
       capsule_id = "character", supersedes = "character or NA",
