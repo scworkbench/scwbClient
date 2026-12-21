@@ -56,4 +56,4 @@ shown <- capture.output(scwbClient:::.help_op(spec))
 compact <- capture.output(scwbClient:::.compact_guide(list(
   interface = spec, active = TRUE, outputs = spec$produces, call_text = "demo()")))
 stopifnot(any(grepl("score (double) Mean signal [signal available]", shown, fixed = TRUE)),
-          any(grepl("$scores columns score", compact, fixed = TRUE)))
+          any(grepl("$scores columns score?", compact, fixed = TRUE)))

@@ -214,8 +214,16 @@
   cat(g$call_text, "\n", sep = "")
   for (name in names(g$outputs)) {
     columns <- g$outputs[[name]][["columns"]]
-    if (length(columns)) emit(paste0("$", name, " columns"), names(columns))
+    if (length(columns)) {
+      label <- if (g$outputs[[name]]$primitive_kind == "cell_vector_family")
+        " long table columns" else " columns"
+      conditional <- vapply(columns, function(z) !is.null(z$when), logical(1))
+      emit(paste0("$", name, label), ifelse(conditional, paste0(names(columns), "?"), names(columns)))
+    }
   }
+  if (any(vapply(g$outputs, function(out)
+      any(vapply(out[["columns"]], function(z) !is.null(z$when), logical(1))), logical(1))))
+    cat("? Conditional field. See the full guide for presence and naming rules.\n")
   m <- spec[["method"]]
   emit("Algorithm", m$algorithm)
   emit("Definition", m$definition)
