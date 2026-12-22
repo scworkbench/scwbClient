@@ -12,7 +12,9 @@ An R client for working with an existing scworkbench bundle. Activated packs sup
 
 Opening a bundle reports cells, artifacts, recorded runs (including ingestion) and current decisions. When retained artifacts are present, use `wb$results()` to browse keys and `wb$history()` to inspect the computations. After `wb$keep()`, the client prints a retrieval call for the first selected output. Copy the call into a later script after reopening the same bundle.
 
-If a subsequent step fails, the error hint includes retrieval calls for up to three recent selected outputs from this client. The total includes saved companions. The client makes no assumption about which operator produced results found at opening.
+On error, the client reports net changes since opening when any count changed. It compares retained artifacts, recorded runs and all decision capsules, including superseded versions. A revision therefore adds one capsule even when the current decision count stays the same. Staged outputs are separate. Reopening starts a new baseline.
+
+The error hint includes retrieval calls for up to three recent selected outputs from this client. The total includes saved companions. The client makes no assumption about which operator produced results found at opening.
 
 Use `scwb_open(path, quiet = TRUE)` or set `options(scwbClient.quiet = TRUE)` to silence all three reminders. Progress, retention warnings and decision review notices have their own controls.
 

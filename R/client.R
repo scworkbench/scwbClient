@@ -152,9 +152,11 @@
   }
   monitor <- .progress_start(ctx, "Retention", publish = TRUE)
   on.exit(.progress_stop(monitor), add = TRUE)
+  ctx$counts <- NULL
   rec <- .with_progress(monitor, .mutate(ctx, "Retention", scworkbench::wb_client_promote(
     ctx$b, ctx$s, outputs = unname(lapply(refs, .native)),
     name_prefix = prefix, description = description)))
+  if (!is.null(ctx$baseline)) .refresh_counts(ctx)
   ctx$receipt <- rec$promoted
   ctx$s <- NULL
   on.exit(.release_view(rec$session), add = TRUE)
@@ -245,8 +247,11 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$import_adapters <- function() { .open(ctx); ctx$adapters }
   wb$import_source <- function(x, source_type, base, auto = TRUE) {
     .import_writer(ctx)
-    .import_report(scworkbench::wb_external_import(ctx$b, x, source_type, base,
-                                                   adapters = ctx$adapters, auto = auto))
+    ctx$counts <- NULL
+    imported <- scworkbench::wb_external_import(ctx$b, x, source_type, base,
+                                                   adapters = ctx$adapters, auto = auto)
+    if (!is.null(ctx$baseline)) .refresh_counts(ctx)
+    .import_report(imported)
   }
   wb$import_seurat <- function(x, auto = TRUE)
     wb$import_source(x, "Seurat", .seurat_base, auto)
@@ -256,7 +261,10 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   }
   wb$adopt <- function(source_ref, selection, capture = NULL) {
     .import_writer(ctx)
-    scworkbench::wb_external_adopt(ctx$b, source_ref, selection, capture, adapters = ctx$adapters)
+    ctx$counts <- NULL
+    adopted <- scworkbench::wb_external_adopt(ctx$b, source_ref, selection, capture, adapters = ctx$adapters)
+    if (!is.null(ctx$baseline)) .refresh_counts(ctx)
+    adopted
   }
   wb$adoption_receipts <- function() {
     .open(ctx)

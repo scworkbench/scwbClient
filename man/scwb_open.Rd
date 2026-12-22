@@ -44,7 +44,11 @@ durable session handle and return named references to operation outputs.
 \details{
 Opening reports bundle counts, including ingestion runs and current
 decisions. After retention, copy the printed \code{wb$get()} call to
-retrieve the first selected output in a fresh client. Error hints show
+retrieve the first selected output in a fresh client. Error hints report
+changes in committed artifact, run and decision capsule counts since
+opening. Revisions add a capsule. The baseline resets on reopening.
+Counts are cached after successful client writes. Unchanged or uncertain
+totals are omitted. Error hints show
 up to three recent selected outputs from this client. Use
 \code{wb$results()} for the full listing and \code{wb$history()} to
 check previous runs.

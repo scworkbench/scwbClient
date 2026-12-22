@@ -19,17 +19,40 @@
   sum(heads$n_runs)
 }
 
-.opening_message <- function(ctx) {
-  counts <- tryCatch({
+# Compare committed counts, including superseded decisions. Never do I/O
+# from the condition handler or derive counts from attempted calls.
+.refresh_counts <- function(ctx) {
+  ctx$counts <- tryCatch({
     runs <- .snapshot_counts(ctx)
     m <- scworkbench::wb_manifest(ctx$b)$counts
-    decisions <- if (isTRUE(m$n_analysis_capsules == 0L)) 0L else nrow(.decisions(ctx))
-    n <- c(m$n_cells, m$n_artifacts, runs, decisions)
-    if (length(n) == 4L && all(is.finite(n)))
-      paste(paste(format(n, big.mark = ",", trim = TRUE, scientific = FALSE),
-        paste0(c("cell", "artifact", "recorded run", "current decision"),
-               ifelse(n == 1, "", "s"))), collapse = ", ")
-  }, error = function(e) NULL)
+    notes <- if (isTRUE(m$n_analysis_capsules == 0L)) NULL else .decision_rows(ctx)
+    n <- c(cells = m$n_cells, artifacts = m$n_artifacts, runs = runs,
+           current = sum(notes$status == "current"), decisions = length(notes$capsule_id))
+    if (length(n) == 5L && all(is.finite(n))) n
+  }, error = function(e) NULL, warning = function(w) NULL)
+  invisible(NULL)
+}
+
+.count_delta <- function(ctx) {
+  if (is.null(ctx$baseline) || is.null(ctx$counts)) return(NULL)
+  d <- (ctx$counts - ctx$baseline)[c("artifacts", "runs", "decisions")]
+  if (!any(d != 0)) return(NULL)
+  labels <- paste0(c("artifact", "recorded run", "decision capsule"),
+                   ifelse(abs(d) == 1, "", "s"))
+  paste("Since opening this bundle", paste(paste(ifelse(d == 0, "0", sprintf("%+.0f", d)),
+                                             labels), collapse = ", "))
+}
+
+.opening_message <- function(ctx) {
+  .refresh_counts(ctx)
+  ctx$baseline <- ctx$counts
+  counts <- NULL
+  if (length(ctx$baseline)) {
+    n <- ctx$baseline[1:4]
+    counts <- paste(paste(format(n, big.mark = ",", trim = TRUE, scientific = FALSE),
+      paste0(c("cell", "artifact", "recorded run", "current decision"),
+             ifelse(n == 1, "", "s"))), collapse = ", ")
+  }
   message("Opened ", encodeString(basename(ctx$path), quote = '"'),
           if (length(counts)) paste0(" (", counts, ")") else "",
           if (isTRUE(ctx$had_results))
@@ -64,9 +87,9 @@
 }
 
 .recovery_hint <- function(ctx) {
-  advice <- character()
+  advice <- .count_delta(ctx)
   if (isTRUE(ctx$had_results) || length(ctx$saved))
-    advice <- "Check retained results with wb$results() and wb$get(key) before rerunning."
+    advice <- c(advice, "Check retained results with wb$results() and wb$get(key) before rerunning.")
   if (length(ctx$recent)) {
     recent <- vapply(ctx$recent, function(ref)
       paste0(ref$operation, "$", ref$output, " = ", .reuse_call(ref)), character(1))

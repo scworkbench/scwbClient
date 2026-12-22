@@ -220,11 +220,13 @@
     reviewed_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
     candidate_op_names = intersect(unique(vapply(refs, function(x) x$operation, "")), ops),
     decision = "retain_as_capsule")
+  ctx$counts <- NULL
   cap <- scworkbench::wb_capsule_register(ctx$b, name = registry_name, description = rationale,
     inputs = inputs, script = script, outputs = list(decision = list(path = report,
       role = "report", media_type = "text/markdown")), parameters = fields,
     created_by = recorded_by, purpose = "dataset_specific_reporting",
     rationale = "Document a judgment about retained evidence without transforming it.",
     catalog_review = review, family_hint = family, relationships = links)
+  if (!is.null(ctx$baseline)) .refresh_counts(ctx)
   .decision_content(cap)
 }

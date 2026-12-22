@@ -1,6 +1,10 @@
 library(scwbClient)
 library(scworkbench)
 
+changes <- function() {
+  msg <- capture.output(scwbClient:::.recovery_error(simpleError("test")), type = "message")
+  grep("Since opening", msg, value = TRUE, fixed = TRUE)
+}
 path <- tempfile()
 b <- wb_init_bundle(path)
 ids <- paste0("c", 1:20)
@@ -10,6 +14,8 @@ wb <- scwb_open(path, progress = FALSE)
 group <- wb$ops$core$metadata_cell_vector(source_column = "group", vector_name = "condition")
 saved <- wb$keep(group = group$vector)
 note <- wb$decide("Group labels", "Use recorded labels.", list(condition = saved$group), "test")
+stopifnot(length(changes()) == 1L,
+  grepl("+1 artifact, +1 recorded run, +1 decision capsule", changes(), fixed = TRUE))
 wb$close()
 
 wb <- scwb_open(path, read_only = TRUE)
@@ -40,6 +46,7 @@ reject <- function(expr, pattern) {
   stopifnot(inherits(e, "error"), grepl(pattern, conditionMessage(e), fixed = TRUE))
 }
 wb <- scwb_open(path, progress = FALSE)
+stopifnot(!length(changes()))
 original <- note$capsule_id
 reject(wb$keep(), "without wb$keep()")
 reject(wb$keep(group = wb$get(ref$key)), "without wb$keep()")
@@ -51,6 +58,7 @@ revise <- function(id, evidence, reason = "Use updated labels.") {
 staged <- wb$ops$core$metadata_cell_vector(source_column = "group", vector_name = "updated")
 reject(revise(original, staged$vector), "active session")
 updated <- wb$keep(updated = staged$vector)
+stopifnot(grepl("+1 artifact, +1 recorded run, 0 decision capsules", changes(), fixed = TRUE))
 proof <- list(labels = updated$updated$key)
 for (bad in list(NULL, "", " ", NA_character_, c(original, original), 1L))
   reject(revise(bad, proof), "current_decision_id")
@@ -68,6 +76,8 @@ stopifnot(id != original, replacement$fields$supersedes == original,
           identical(replacement$fields$evidence_keys, proof),
           identical(revise(original, proof)$capsule_id, id),
           identical(revise(id, proof)$capsule_id, id))
+stopifnot(length(changes()) == 1L,
+  grepl("+1 artifact, +1 recorded run, +1 decision capsule", changes(), fixed = TRUE))
 reject(revise(original, proof, "A different rationale."), "already superseded")
 reject(revise(original, list(labels = ref$key)), "already superseded")
 wb$close()
