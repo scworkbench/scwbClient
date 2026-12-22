@@ -3,9 +3,23 @@
   if (ctx$pid != Sys.getpid()) .abort("Open a new client in this process.")
 }
 
+.require_writer <- function(ctx) {
+  if (!ctx$read_only) return(invisible(NULL))
+  root <- if (!identical(ctx$root, paste0(ctx$path, ".sessions")))
+    paste0(", workspace_root = ", deparse1(ctx$root)) else ""
+  .abort("This client is read-only. Only if this is your authorized working copy, ",
+         "save any needed keys with keys <- wb$keys(refs) before reopening.\n",
+         "wb$close()\n",
+         "wb <- scwbClient::scwb_open(", deparse1(ctx$path),
+         ", packs = ", deparse1(as.character(ctx$registry$package)), root,
+         ", read_only = FALSE)\n",
+         "Retained results remain available. Restore saved refs with refs <- wb$reopen(keys) ",
+         "and select operations again from wb$ops.")
+}
+
 .writable <- function(ctx) {
   .open(ctx)
-  if (ctx$read_only) .abort("This client is read-only.")
+  .require_writer(ctx)
   if (ctx$paused) .abort("Execution paused. Inspect the checkpoint and use wb$resume() or reopen.")
 }
 
@@ -25,7 +39,7 @@
 
 .resume <- function(ctx, workspace) {
   .check_catalog(ctx)
-  if (ctx$read_only) .abort("Cannot resume in read-only mode.")
+  .require_writer(ctx)
   if (is.null(workspace)) workspace <- ctx$s$durable$workspace
   if (!.text(workspace)) .abort("Choose a workspace path from wb$sessions().")
   workspace <- normalizePath(workspace, mustWork = TRUE)

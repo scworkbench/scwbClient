@@ -40,6 +40,22 @@ workspace unless requested. The first calculation starts a durable
 session, or continues the one explicitly resumed. Operations accept
 exact named arguments. Defaults are evaluated by scworkbench.
 
+If a write is blocked, first check that the bundle is a working copy you
+are authorized to modify. Leave a protected source or recipient copy
+read-only. On an authorized copy, save the keys of any retained references
+you need, then close the reader before opening a writer. For example,
+\preformatted{
+keys <- wb$keys(refs)
+info <- wb$summary()
+wb$close()
+wb <- scwb_open(info$path, packs = info$packs$package, read_only = FALSE)
+refs <- wb$reopen(keys)
+}
+If you chose a custom \code{workspace_root}, pass it again. The error
+shows the reopen command with that setting and active packs. Select
+operations again from \code{wb$ops}. Retained results stay in the bundle
+and can also be found with \code{wb$results()} and \code{wb$get(key)}.
+
 A supported matrix, space, model, table, graph, cell vector or cell vector family input can accept a whole
 output collection, for example \code{neighbors = nn} instead of
 \code{neighbors = nn$neighbors}. One output must satisfy the required role

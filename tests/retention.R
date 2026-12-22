@@ -51,3 +51,29 @@ fourth <- generate("fourth")
 saved <- wb$keep(fourth$vector, .include = character())
 stopifnot(inherits(saved, "scwb_outputs"), identical(names(saved), names(fourth)))
 wb$close()
+
+# Follow the displayed instructions on a disposable working copy.
+root <- tempfile("sessions with 'quotes'")
+wb <- scwb_open(path, workspace_root = root, read_only = TRUE)
+if (nzchar(system.file("scworkbench", "operation-pack.json", package = "scwbNetworks")))
+  wb$activate("scwbNetworks")
+packs <- wb$summary()$packs$package
+refs <- wb$get(saved$vector$key)
+expected <- refs$data()
+before <- wb$results()
+msg <- failure(generate("blocked"), "authorized working copy", "wb$keys(refs)",
+               "read_only = FALSE", "wb$reopen(keys)", "wb$ops")
+failure(wb$keep(refs), msg)
+failure(wb$resume(), msg)
+stopifnot(wb$summary()$read_only, identical(before, wb$results()), !dir.exists(root))
+keys <- wb$keys(refs)
+lines <- strsplit(msg, "\n", fixed = TRUE)[[1]]
+stopifnot(lines[2] == "wb$close()", startsWith(lines[3], "wb <- scwbClient::scwb_open("),
+          all(vapply(packs, grepl, logical(1), x = lines[3], fixed = TRUE)))
+eval(parse(text = lines[2:3]))
+refs <- wb$reopen(keys)
+stopifnot(!wb$summary()$read_only, identical(wb$summary()$packs$package, packs),
+          identical(before, wb$results()), identical(refs$data(), expected))
+next_result <- generate("after_reopen")
+stopifnot(dir.exists(root), identical(next_result$vector$data(), expected))
+wb$close()
