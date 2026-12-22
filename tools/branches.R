@@ -35,5 +35,11 @@ reject(wb$ops$scwbrepresentation$knn_neighbors(space=saved$primary,query_cells="
 stopifnot(is.null(wb$summary()$workspace))
 x <- wb$get(saved$primary$key)
 stopifnot(identical(dim(wb$load(x)), c(80L,5L)))
+fit <- wb$ops$scwbrepresentation$pca_fit(matrix="rna",n_components=3L,space_id_out="third",seed=4L)
+stopifnot(length(fit) > 1L, all(wb$plan_keep(fit)$selected))
+kept <- wb$keep(fit)
+stopifnot(identical(names(kept), names(fit)),
+          all(vapply(kept, function(ref) identical(ref$state, "retained"), logical(1))),
+          identical(dim(wb$load(kept$space)), c(80L,3L)))
 wb$close()
 cat("PASS selective branch retention, duplicate selectors, exact names and client ownership\n")

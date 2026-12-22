@@ -15,6 +15,9 @@ operation parameters. For example, after building a graph with \code{k = 5L},
 \code{wb$history(ref)$run$params$k} gives \code{5L}. Without a reference,
 \code{wb$history()} returns the run history data frame.
 
+For one reference without a label or explicit \code{.include},
+\code{saved <- wb$keep(ref)} returns a retained reference with \code{saved$key}.
+Passing a whole operation result preserves its named collection.
 \code{saved <- wb$keep(network = result)} returns a named collection of retained
 references. Save \code{saved$network$key} for reuse with \code{wb$get()}.
 Use \code{nrow(wb$edges(saved$network))} to count edges of a retained graph.

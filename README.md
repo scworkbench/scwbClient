@@ -49,7 +49,24 @@ map_key <- saved$map$key
 
 Use exact argument and output names. Each operation returns a collection of references. Inspect `latent$methods()` for the available methods. Use `latent$cells()` for the ordered IDs, `latent$data()` for coordinates and `latent$history()` for the record. To pass coordinates to another operation, supply `latent` itself. A reference belongs to its open client. Save keys for use in another process.
 
-For one staged result, `kept <- latent$keep()` returns a retained reference. To retain several results together, choose them in one `wb$keep()` as above. Publication ends that session. Review omitted outputs before publishing.
+Review `wb$plan_keep(...)` first. Successful publication ends the staging
+session, so select everything you need in one call.
+
+- In 0.2.8, `saved <- wb$keep(latent)` returns a retained reference when
+  `latent` is a single reference. Use `saved$key` directly, as with `latent$keep()`.
+- For a complete operation result, `saved <- wb$keep(fit)` and
+  `saved <- fit$keep()` preserve all output names, even with one output.
+- To label a reference locally, use `saved <- wb$keep(cluster_markers = markers)`
+  and read `saved$cluster_markers`. A separate `id` string is invalid.
+  Named selections, multiple selections and explicit `.include` always return
+  a collection. Give colliding outputs distinct labels and select each only once.
+
+If a selection fails before publication, inspect `wb$staged()`, correct the
+selection and retry without rerunning the operation. To recover after reopening
+the same bundle, use `wb$resume(workspace)` with the path in the error or
+`wb$sessions()`, then `wb$staged()` and `wb$get(key)`. If publication may
+have started, check `wb$history()`, `wb$results()` and `wb$sessions()` first.
+An active checkpoint alone cannot rule out a committed publication.
 
 The functions on `wb` also accept references. For example, `wb$data(latent)` and `latent$data()` read the same values. Core evaluates omitted defaults and validates the operation. Input suggestions match declared types only. They cannot establish that a method is scientifically appropriate.
 

@@ -31,17 +31,72 @@
   .outputs(.named(lapply(keys, lookup), names(keys)))
 }
 
-.retention_plan <- function(ctx, refs, include) {
+.keep_example <- function(args, expressions, i) {
+  generic <- "wb$keep(cluster_markers = markers)"
+  if (length(args) != 2L || length(expressions) != 2L) return(generic)
+  j <- 3L - i
+  value <- args[[j]]
+  expr <- expressions[[j]]
+  base <- expr
+  while (is.call(base) && length(base) == 3L && identical(base[[1L]], quote(`$`)) &&
+         is.symbol(base[[3L]])) base <- base[[2L]]
+  if (!is.symbol(base)) return(generic)
+  if (inherits(value, "scwb_outputs") && length(value) > 1L)
+    return(paste0("wb$keep(", deparse1(expr), ") for all outputs"))
+  alias <- args[[i]]
+  if (!inherits(value, c("scwb_ref", "scwb_outputs")) || !.text(alias) ||
+      alias %in% c(".include", ".prefix", ".warn", ".description", "...")) return(generic)
+  if (make.names(alias) != alias) alias <- encodeString(alias, quote = '"')
+  paste0("wb$keep(", alias, " = ", deparse1(expr), ")")
+}
+
+.keep_arguments <- function(args, expressions) {
+  parts <- lapply(seq_along(args), function(i) {
+    x <- args[[i]]
+    label <- names(args)[i]
+    if (is.null(label)) label <- ""
+    if (is.na(label)) .abort("Use non-missing labels for retained outputs.")
+    if (inherits(x, "scwb_ref")) return(.named(list(x), label))
+    if (inherits(x, "scwb_outputs")) {
+      if (!length(x) || is.null(names(x)) || anyNA(names(x)) || any(!nzchar(names(x))) ||
+          anyDuplicated(names(x)))
+        .abort("A result must have unique, nonempty output names.")
+      if (nzchar(label)) {
+        if (length(x) != 1L)
+          .abort("Pass a multi-output result unnamed as wb$keep(result), or label individual outputs.")
+        names(x) <- label
+      }
+      return(unclass(x))
+    }
+    .abort("Expected a staged reference or result",
+           if (nzchar(label)) paste0(" for '", label, "'"), ". ",
+           "Use local labels for individual outputs, for example ", .keep_example(args, expressions, i), ".")
+  })
+  do.call(c, parts)
+}
+
+.retention_plan <- function(ctx, refs, include, expressions = NULL) {
   .open(ctx)
   if (!is.character(include) || anyNA(include)) .abort("Supply staged keys from wb$plan_keep() in .include.")
+  refs <- .keep_arguments(refs, expressions)
   extra <- lapply(include, function(k) .get_ref(ctx, unname(k)))
   refs <- c(refs, extra)
+  for (ref in refs)
+    if (inherits(ref, "scwb_ref") && !identical(ref$owner, ctx$owner))
+      .abort("Reference from another client. Use the originating client for staged outputs.")
   if (!length(refs) || is.null(ctx$s)) .abort("Choose at least one staged output. Already retained results can be used directly without wb$keep().")
   refs <- lapply(refs, function(x) .resolve(ctx, x))
   if (!all(vapply(refs, function(r) r$state == "staged", logical(1))))
     .abort("Only staged outputs can be retained. Use already retained results directly.")
   keys <- vapply(refs, function(r) r$key, character(1))
   if (anyDuplicated(keys)) .abort("Repeated output selection.")
+  labels <- names(refs)
+  if (is.null(labels)) labels <- rep("", length(refs))
+  bare <- !nzchar(labels)
+  labels[bare] <- vapply(refs[bare], function(x) x$output, character(1))
+  if (anyNA(labels) || anyDuplicated(labels))
+    .abort("Use unique output names, for example wb$keep(first = a$vector, second = b$vector).")
+  names(refs) <- labels
   plan <- .index(ctx, TRUE)
   plan$selected <- plan$key %in% keys
   list(refs = refs, keys = keys, plan = plan)

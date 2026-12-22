@@ -83,10 +83,38 @@
   .staged(ctx, result$run)
 }
 
-.keep <- function(ctx, refs, prefix, description, include, warn) {
+# Only promise staging before promotion and with a matching active checkpoint.
+.keep_error <- function(ctx, e) {
+  workspace <- ctx$s$durable$workspace
+  if (ctx$closed || !.text(workspace) || ctx$pid != Sys.getpid()) stop(e)
+  active <- tryCatch({
+    sessions <- scworkbench::wb_session_list(ctx$root)
+    any(sessions$workspace == workspace & sessions$session_id == ctx$s$session_id &
+        sessions$state == "active", na.rm = TRUE)
+  }, error = function(e) FALSE)
+  recorded <- tryCatch(any(names(ctx$s$runs) %in% scworkbench::wb_run_history(ctx$b)$run_id),
+                       error = function(e) NA)
+  if (isTRUE(recorded))
+    .abort(conditionMessage(e), "\nSession runs appear in wb$history(). Check wb$results() before any further publication. Workspace ", workspace)
+  hint <- if (active && isFALSE(recorded) && !ctx$paused && length(ctx$s$runs))
+    paste0("Publication did not start. Outputs are still staged. Inspect wb$staged() and ",
+           "retry retention without rerunning the operation. After reopening, use ")
+  else
+    "Check wb$history() and wb$sessions() before retrying. Only if publication did not commit and the workspace is active, use "
+  stop(errorCondition(paste0(conditionMessage(e), "\n", hint,
+    "wb$resume(", encodeString(workspace, quote = '"'), "), then wb$staged() and wb$get(key)."),
+    class = "scwb_client_error", parent = e))
+}
+
+.keep <- function(ctx, refs, prefix, description, include, warn, expressions = NULL) {
+  tryCatch(.publish(ctx, refs, prefix, description, include, warn, expressions),
+           error = function(e) .keep_error(ctx, e))
+}
+
+.publish <- function(ctx, refs, prefix, description, include, warn, expressions) {
   .writable(ctx)
   .check_catalog(ctx)
-  choice <- .retention_plan(ctx, refs, include)
+  choice <- .retention_plan(ctx, refs, include, expressions)
   refs <- choice$refs
   keys <- choice$keys
   omitted <- choice$plan[!choice$plan$selected, , drop = FALSE]
@@ -120,14 +148,10 @@
   selected <- lapply(keys, function(k) ctx$saved[[k]])
   if (any(vapply(selected, function(x) is.null(x) || x$state != "retained", logical(1))))
     .abort("Publication completed but references are unresolved. Inspect wb$receipt() and wb$history().")
-  nm <- names(refs)
-  if (is.null(nm)) nm <- rep("", length(refs))
-  bare <- !nzchar(nm)
-  nm[bare] <- vapply(refs[bare], function(x) x$output, character(1))
   if (warn && nrow(omitted))
     message("Retention finished. Check wb$handoff() for unresolved outputs and wb$receipt() for companions.")
   if (warn) .review_advisory(ctx, rec$provenance_snapshot_id)
-  .outputs(.named(selected, make.unique(nm)))
+  .outputs(.named(selected, names(refs)))
 }
 
 .summary <- function(ctx) {
@@ -233,9 +257,15 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$preview <- function(ref, n = 6L) .preview_result(ctx, ref, n)
   wb$export <- function(ref, path) .export_result(ctx, ref, path)
   wb$plan_keep <- function(..., .include = character())
-    .retention_plan(ctx, list(...), .include)$plan
-  wb$keep <- function(..., .prefix = NULL, .description = NULL, .include = character(), .warn = TRUE)
-    .keep(ctx, list(...), .prefix, .description, .include, .warn)
+    .retention_plan(ctx, list(...), .include, as.list(substitute(list(...)))[-1L])$plan
+  wb$keep <- function(..., .prefix = NULL, .description = NULL, .include = character(), .warn = TRUE) {
+    refs <- list(...)
+    single <- missing(.include) && length(refs) == 1L && is.null(names(refs)) &&
+      inherits(refs[[1L]], "scwb_ref")
+    saved <- .keep(ctx, refs, .prefix, .description, .include, .warn,
+                   as.list(substitute(list(...)))[-1L])
+    if (single) unclass(saved)[[1L]] else saved
+  }
   wb$capsule <- function(name, inputs, script, outputs, purpose, rationale, catalog_review,
                          description = NULL, parameters = list(), command = NULL, runtime = list(),
                          executed_at = NULL, created_by = NULL, language = NULL, family_hint = NULL,

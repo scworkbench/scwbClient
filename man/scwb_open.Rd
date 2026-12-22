@@ -108,9 +108,20 @@ pass a single named output.
     carries an omitted table. Unselected companions may be retained automatically.
     Use .warn = FALSE after reviewing the plan.
     Retain selected staged references and their required dependencies.
-    Argument names label the returned references locally. Core controls
+    One unnamed reference returns a retained reference directly when
+    \code{.include} is omitted. Pass a whole result as \code{wb$keep(fit)}
+    to retain all its outputs under their original names. Whole results,
+    named selections, multiple selections and explicit \code{.include}
+    return a named collection. Use \code{wb$keep(cluster_markers = markers)}
+    to label a reference locally. Repeated references and duplicate labels
+    are rejected before publication. Core controls
     publication names and companion outputs. Successful promotion ends the
-    active session. Next execution starts a new session.}
+    active session. Next execution starts a new session.
+    On a selection error inspect \code{wb$staged()} and retry retention.
+    After reopening, use \code{wb$resume(workspace)} with the reported path,
+    then \code{wb$staged()} and \code{wb$get(key)}. If publication may have
+    started, inspect history and sessions before resuming. Never retry a
+    committed publication.}
   \item{\code{wb$receipt()}}{Publication table from the latest completed keep call.}
   \item{\code{wb$results()}}{List recorded outputs by snapshot, run and
     output. Unresolved rows are available for history inspection only.}
