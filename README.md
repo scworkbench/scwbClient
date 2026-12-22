@@ -8,6 +8,19 @@ Call `scwbClient::scwb_methods()` for the complete reference method catalogue, e
 
 An R client for working with an existing scworkbench bundle. Activated packs supply callable functions. The client maintains a durable session, and core records the operations and dependencies.
 
+## Recovery hints for R scripts
+
+Opt in at the top level of an R script or console, after opening the bundle.
+
+```r
+wb <- scwbClient::scwb_open(path)
+wb$recovery()
+```
+
+An uncaught R error, including one in downstream plotting or table code, can now print a short reminder on standard error before R reports the original error. Check `wb$results()` and retrieve the relevant retained output with `wb$get(key)` before rerunning a calculation. For staged work, inspect `wb$sessions()` after reopening and resume the matching workspace. Check the original inputs and parameters before reuse.
+
+Each client opts in separately. Use `wb$recovery(FALSE)` or close the client to silence it. The shared listener stays dormant when no clients participate. R requires the initial registration outside local condition handlers such as `tryCatch()`. Caught errors, timeouts that kill R and native crashes may produce no hint. The listener never saves, resumes or reruns anything.
+
 ## Install
 
 Use R 4.1 or later with the matching core checkout. This client needs wb_space_axis and manifest-only operation pack validation, which older builds of 0.1.14 lack. Install the operation packs you want to use separately. From a source checkout run the following command in an environment containing that version of core.

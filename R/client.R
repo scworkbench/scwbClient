@@ -353,6 +353,7 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
     .resolve_decision(ctx, review, action, reason, decided_by, rationale)
   wb$decision <- function(capsule_id) .decision(ctx, capsule_id)
   wb$receipt <- function() { .open(ctx); ctx$receipt }
+  wb$recovery <- function(enabled = TRUE) .recovery_enable(ctx, enabled)
   wb$close <- function() .close(ctx)
   wb$refresh(packs)
   if (!is.null(resume)) wb$resume(resume)

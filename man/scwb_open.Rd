@@ -36,6 +36,14 @@ Expose registered operations as named R functions. Keep the current
 durable session handle and return named references to operation outputs.
 }
 \details{
+Call \code{wb$recovery()} at the top level to opt into recovery hints for
+uncaught R errors, including errors outside the client. Initial registration
+uses \code{globalCallingHandlers()} and must occur outside local condition
+handlers. Enabling checks the retained result index once. Hints use in-memory
+state and may appear before the original error on standard error. They do
+not save work or suppress errors. \code{wb$recovery(FALSE)} or closing this
+client disables its hints. The shared listener remains registered.
+
 Call \code{wb$close()} when done. Opening a bundle does not resume a
 workspace unless requested. The first calculation starts a durable
 session, or continues the one explicitly resumed. Operations accept
