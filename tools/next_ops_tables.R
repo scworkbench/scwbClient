@@ -31,5 +31,26 @@ stopifnot(part$memberships$kind == part$run_summary$kind,
           !consumer %in% part$run_summary$next_ops(scope = "active")$operation,
           !consumer %in% wb$search(from = part$run_summary)$operation,
           inherits(try(wb$guide(consumer, from = part$run_summary), silent = TRUE), "try-error"))
+saved <- wb$keep(memberships = part$memberships, .warn = FALSE)
+saveRDS(wb$keys(saved$memberships), paste0(path, ".key"))
 wb$close()
 cat("PASS table contracts with inactive and active packs\n")
+
+# A new process sees the retained memberships without the producer pack active.
+if (nzchar(system.file("scworkbench", "operation-pack.json", package = "scwbTrajectory"))) {
+  script <- tempfile(fileext = ".R")
+  dput(quote({
+    library(scwbClient)
+    path <- commandArgs(TRUE)[1]
+    wb <- scwb_open(path, packs = "scwbTrajectory")
+    m <- wb$reopen(readRDS(paste0(path, ".key")))
+    err <- tryCatch(wb$ops$scwbtrajectory$slingshot_fit(fit_space = "latent",
+      clusters = m, model_id_out = "test"), error = conditionMessage)
+    stopifnot(grepl('wb$activate("scwbNetworks")', err, fixed = TRUE),
+              grepl("communities_to_cells", err, fixed = TRUE),
+              !"scwbNetworks" %in% loadedNamespaces(), !nrow(wb$staged()))
+    wb$close()
+  }), script)
+  stopifnot(system2(file.path(R.home("bin"), "Rscript"), shQuote(c(script, path))) == 0L)
+  cat("PASS explicit conversion hint for an inactive pack\n")
+}
