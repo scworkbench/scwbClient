@@ -53,6 +53,15 @@
 
 .execute <- function(ctx, spec, inputs, expressions) {
   .writable(ctx)
+  # Catch a common selector mix-up before opening or pausing a writer.
+  cells <- inputs[["cell_set"]]
+  if (is.character(cells) && length(cells) > 1L && "cell_ids" %in% names(spec$controls)) {
+    arg <- expressions[["cell_set"]]
+    name <- if (is.symbol(arg)) deparse1(arg, backtick = TRUE) else "selected_ids"
+    .abort(spec$op_name, " expects one registered name in cell_set. Received ", length(cells),
+           " values. For explicit cell IDs use cell_ids = ", name,
+           " instead of cell_set. Omitting both selects the default population.")
+  }
   # Resolve before creating a session. Only the exact chosen reference enters provenance.
   for (slot in names(inputs)) {
     if (inherits(inputs[[slot]], "scwb_outputs"))

@@ -207,6 +207,8 @@
     call_text <- paste0("result <- ", call_text, "\n# Outputs: ", paste(selectors, collapse = ", "))
   }
   notes <- .input_notes(spec)
+  if (all(c("cell_ids", "cell_set") %in% names(spec$controls)))
+    notes <- c(notes, 'Use cell_ids = ids for explicit barcodes or cell_set = "name" for a registered set.')
   if (length(notes)) call_text <- paste(c(paste0("# ", notes), call_text), collapse = "\n")
   walkthrough <- NULL
   if (length(strsplit(spec$op_name, "::", fixed = TRUE)[[1]]) == 2L &&

@@ -5,7 +5,8 @@
   select <- input$vector_selection
   contract <- input$vector_contract
   if (!is.null(select))
-    return(identical(select$role, output$vector_role) &&
+    return(.text(output$vector_role) &&
+           output$vector_role %in% c(select$role, unlist(select$additional_roles, use.names = FALSE)) &&
            identical(select$value_kind, output$value_kind))
   if (!is.null(contract))
     return(identical(contract$role, "any") &&

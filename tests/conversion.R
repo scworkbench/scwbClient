@@ -11,3 +11,8 @@ stopifnot(matches(NULL, output),
           !matches(values("numeric"), output),
           !matches(list(kind = "cell_vector"), output),
           !matches(NULL, list(primitive_kind = "obs_table")))
+alternatives <- list(vector_selection = list(role = "trajectory_membership",
+                     additional_roles = list("clustering"), value_kind = "categorical"))
+stopifnot(matches(alternatives, output),
+          !matches(alternatives, within(output, vector_role <- NULL)),
+          !matches(alternatives, within(output, value_kind <- "continuous")))
