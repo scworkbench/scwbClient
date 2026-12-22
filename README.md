@@ -10,16 +10,19 @@ An R client for working with an existing scworkbench bundle. Activated packs sup
 
 ## Recovery hints for R scripts
 
-Opt in at the top level of an R script or console, after opening the bundle.
+Recovery hints are on by default. Open the bundle at the top level of the script or console.
 
 ```r
 wb <- scwbClient::scwb_open(path)
-wb$recovery()
+wb$recovery(FALSE)  # silence this client
+wb$recovery()       # turn hints back on
 ```
 
-An uncaught R error, including one in downstream plotting or table code, can now print a short reminder on standard error before R reports the original error. Check `wb$results()` and retrieve the relevant retained output with `wb$get(key)` before rerunning a calculation. For staged work, inspect `wb$sessions()` after reopening and resume the matching workspace. Check the original inputs and parameters before reuse.
+You can also pass `recovery = FALSE` when opening a bundle or set `options(scwbClient.recovery = FALSE)` before opening clients.
 
-Each client opts in separately. Use `wb$recovery(FALSE)` or close the client to silence it. The shared listener stays dormant when no clients participate. R requires the initial registration outside local condition handlers such as `tryCatch()`. Caught errors, timeouts that kill R and native crashes may produce no hint. The listener never saves, resumes or reruns anything.
+An uncaught R error, including one in downstream plotting or table code, can print a reminder on standard error before R reports the original error. Check `wb$results()` and retrieve the relevant retained output with `wb$get(key)` before repeating a calculation. For staged work, inspect `wb$sessions()` after reopening and resume the matching workspace. Check inputs and parameters before reuse.
+
+R restricts installation of global handlers. If the first open occurs inside a function or local handler, call `wb$recovery()` at the top level to install the listener. Closing the client silences its hints. The shared listener stays dormant when no clients participate. It never saves, resumes or reruns anything. Caught errors and process crashes may produce no hint.
 
 ## Install
 

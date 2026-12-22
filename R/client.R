@@ -203,7 +203,10 @@
 scwb_open <- function(path, packs = character(), workspace_root = NULL,
                       read_only = FALSE, resume = NULL,
                       progress = getOption("scwbClient.progress", TRUE),
-                      interval = getOption("scwbClient.interval", 30), immutable = FALSE) {
+                      interval = getOption("scwbClient.interval", 30), immutable = FALSE,
+                      recovery = getOption("scwbClient.recovery", TRUE)) {
+  if (!is.logical(recovery) || length(recovery) != 1L || is.na(recovery))
+    .abort("Set recovery to TRUE or FALSE.")
   if (!is.logical(progress) || length(progress) != 1L || is.na(progress))
     .abort("Set progress to TRUE or FALSE.")
   if (!is.numeric(interval) || length(interval) != 1L || !is.finite(interval) || interval < 1)
@@ -353,10 +356,15 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
     .resolve_decision(ctx, review, action, reason, decided_by, rationale)
   wb$decision <- function(capsule_id) .decision(ctx, capsule_id)
   wb$receipt <- function() { .open(ctx); ctx$receipt }
-  wb$recovery <- function(enabled = TRUE) .recovery_enable(ctx, enabled)
+  wb$recovery <- function(enabled = TRUE) {
+    top_level <- sys.nframe() == 1L
+    .recovery_enable(ctx, enabled, top_level)
+  }
   wb$close <- function() .close(ctx)
   wb$refresh(packs)
   if (!is.null(resume)) wb$resume(resume)
+  top_level <- sys.nframe() == 1L
+  if (recovery) .recovery_enable(ctx, TRUE, top_level)
   ready <- TRUE
   wb
 }

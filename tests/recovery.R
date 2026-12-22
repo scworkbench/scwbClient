@@ -5,8 +5,14 @@ b <- scworkbench::wb_init_bundle(path)
 invisible(scworkbench::wb_define_cells(b, ids, metadata =
   data.frame(cell_id = ids, group = rep(c("a", "b"), 5L))))
 scworkbench::wb_close_bundle(b)
-wb <- scwb_open(path, progress = FALSE)
 before <- globalCallingHandlers()
+wrapped <- tryCatch(scwb_open(path, progress = FALSE), error = identity)
+wrapped$close()
+off <- scwb_open(path, recovery = FALSE)
+off$close()
+stopifnot(identical(globalCallingHandlers(), before))
+wb <- scwb_open(path, progress = FALSE)
+stopifnot(length(globalCallingHandlers()) == length(before) + 1L)
 hint <- function() capture.output(getFromNamespace(".recovery_error", "scwbClient")(simpleError("test")), type = "message")
 generate <- function(name) wb$ops$core$metadata_cell_vector(source_column = "group", vector_name = name)
 wb$recovery()
@@ -34,13 +40,14 @@ script <- tempfile(fileext = ".R")
 writeLines(c(
   sprintf(".libPaths(%s)", paste(deparse(.libPaths()), collapse = " ")),
   'globalCallingHandlers(error = function(e) cat("other listener\\n", file = stderr()))',
-  sprintf('wb <- scwbClient::scwb_open(%s, read_only = TRUE)', deparse(path)),
-  'if (commandArgs(TRUE)[1] == "on") wb$recovery()',
+  'mode <- commandArgs(TRUE)[1]',
+  'if (mode == "option") options(scwbClient.recovery = FALSE)',
+  sprintf('wb <- if (mode == "off") scwbClient::scwb_open(%s, read_only = TRUE, recovery = FALSE) else scwbClient::scwb_open(%s, read_only = TRUE)', deparse(path), deparse(path)),
   'invisible(tryCatch(stop("caught"), error = function(e) NULL))',
   'bad_input <- function() -"label"',
   'bad_input()'
 ), script)
-for (mode in c("on", "off")) {
+for (mode in c("on", "off", "option")) {
   result <- processx::run(file.path(R.home("bin"), "Rscript"),
     c("--vanilla", script, mode), error_on_status = FALSE)
   stopifnot(result$status != 0L, grepl("unary operator", result$stderr),

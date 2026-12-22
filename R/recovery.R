@@ -1,5 +1,5 @@
 # R has no selective removal API for global handlers. Install once and
-# keep only weak links to clients that explicitly opted in.
+# keep only weak links to participating clients.
 .recovery_registry <- new.env(parent = emptyenv())
 
 .recovery_clients <- function() {
@@ -12,7 +12,7 @@
   lapply(refs[live], rlang::wref_key)
 }
 
-.recovery_enable <- function(ctx, enabled) {
+.recovery_enable <- function(ctx, enabled, top_level) {
   .open(ctx)
   if (!is.logical(enabled) || length(enabled) != 1L || is.na(enabled))
     .abort("Set enabled to TRUE or FALSE.")
@@ -20,11 +20,15 @@
     ctx$advice <- FALSE
     return(invisible(FALSE))
   }
-  if (!any(vapply(globalCallingHandlers(), identical, logical(1), .recovery_error)))
+  # R rejects registration under local condition handlers, even tryCatch
+  # around registration itself. Only install from a top-level expression.
+  if (top_level && !any(vapply(globalCallingHandlers(), identical, logical(1), .recovery_error)))
     globalCallingHandlers(error = .recovery_error)
   if (!isTRUE(ctx$advice)) {
     # Never ask a possibly failing database for history inside the handler.
-    ctx$had_results <- any(.index(ctx, FALSE)$state == "retained")
+    ctx$had_results <- tryCatch(
+      any(scworkbench::wb_prov_list_heads(ctx$b)$n_artifacts > 0L, na.rm = TRUE),
+      error = function(e) FALSE)
     .recovery_clients()
     .recovery_registry$refs <- c(.recovery_registry$refs, list(rlang::new_weakref(ctx)))
     ctx$advice <- TRUE

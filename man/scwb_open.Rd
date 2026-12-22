@@ -7,9 +7,12 @@
 scwb_open(path, packs = character(), workspace_root = NULL,
           read_only = FALSE, resume = NULL,
           progress = getOption("scwbClient.progress", TRUE),
-          interval = getOption("scwbClient.interval", 30), immutable = FALSE)
+          interval = getOption("scwbClient.interval", 30), immutable = FALSE,
+          recovery = getOption("scwbClient.recovery", TRUE))
 }
 \arguments{
+  \item{recovery}{Show recovery hints for uncaught R errors by default.
+    Set FALSE to disable hints for this client.}
   \item{path}{Directory of an existing scworkbench bundle.}
   \item{packs}{Trusted installed pack package names or exact operation namespaces to activate. Packs
     already activated in this R process remain available for ordinary
@@ -36,13 +39,14 @@ Expose registered operations as named R functions. Keep the current
 durable session handle and return named references to operation outputs.
 }
 \details{
-Call \code{wb$recovery()} at the top level to opt into recovery hints for
-uncaught R errors, including errors outside the client. Initial registration
-uses \code{globalCallingHandlers()} and must occur outside local condition
-handlers. Enabling checks the retained result index once. Hints use in-memory
-state and may appear before the original error on standard error. They do
-not save work or suppress errors. \code{wb$recovery(FALSE)} or closing this
-client disables its hints. The shared listener remains registered.
+Opening a client at the top level installs a shared error listener by
+default. If the first open occurs inside a function or local handler,
+call \code{wb$recovery()} at the top level to install the listener.
+Hints use snapshot counts and in-memory state. They can appear before
+the original error on standard error, including for errors outside the
+client. They do not save work or suppress errors.
+\code{wb$recovery(FALSE)} or closing this client disables its hints.
+The shared listener remains registered.
 
 Call \code{wb$close()} when done. Opening a bundle does not resume a
 workspace unless requested. The first calculation starts a durable
