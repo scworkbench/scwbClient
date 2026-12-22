@@ -121,6 +121,25 @@
   .availability(ctx, ans)
 }
 
+# Keep scientific input choices visible even to readers of call_text alone.
+# Include related parameter declarations verbatim. Help text never changes
+# argument selection, which comes from the interface and pack example index.
+.input_notes <- function(spec) {
+  notes <- character()
+  for (key in names(spec$inputs)) {
+    p <- spec$inputs[[key]]
+    if (isTRUE(p$required) || !.text(p$kind) || !.text(p$help)) next
+    notes <- c(notes, paste0(key, " = choose_", key, " (", p$kind, "). ", p$help))
+    words <- strsplit(p$help, "[^[:alnum:]_]+")[[1L]]
+    for (param in spec$params) {
+      if (param$name %in% words && .text(param$help))
+        notes <- c(notes, paste0(param$name, " = choose_", param$name,
+                                 " (", param$type, "). ", param$help))
+    }
+  }
+  unique(gsub("[[:space:]]+", " ", notes))
+}
+
 .guide <- function(ctx, operation, from, display = TRUE) {
   spec <- .find_op(ctx, operation)
   hits <- .inputs(ctx, spec)
@@ -148,6 +167,8 @@
       deparse1(call("$", quote(result), as.name(n)), backtick = TRUE), character(1))
     call_text <- paste0("result <- ", call_text, "\n# Outputs: ", paste(selectors, collapse = ", "))
   }
+  notes <- .input_notes(spec)
+  if (length(notes)) call_text <- paste(c(paste0("# ", notes), call_text), collapse = "\n")
   walkthrough <- NULL
   if (length(strsplit(spec$op_name, "::", fixed = TRUE)[[1]]) == 2L &&
       .text(info$package) && grepl("^[A-Za-z][A-Za-z0-9._]*$", info$package) &&
@@ -158,7 +179,7 @@
   result <- list(walkthrough = walkthrough, package = info$package, namespace = info$namespace,
                  active = info$active, activate = info$activate,
                  call = template, inputs = hits, interface = spec, example = example,
-                 operation = spec$op_name, call_text = call_text,
+                 operation = spec$op_name, call_text = call_text, input_notes = notes,
                  required = required, outputs = spec$produces,
                  parameters = .named(spec$params, vapply(spec$params, function(p) p$name, character(1))))
   if (!display) return(result)

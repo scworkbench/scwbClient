@@ -296,10 +296,16 @@ wb$search("neighbor", from = saved$pca, produces = "obs_table")
 wb$guide("knn_neighbors", from = saved$pca, format = "compact")
 guide <- wb$guide("scwbrepresentation::knn_neighbors", from = saved$pca, format = "list")
 print(guide$call_text)  # includes exact result selectors declared by the operation
+print(guide$input_notes) # includes help for optional primitive inputs
 print(names(guide$parameters))
 print(names(guide$outputs))
 wb$inputs("knn_neighbors")
 ```
+
+Use `ls(wb)` to discover client bindings and `wb[["name"]]` to test for a binding silently.
+Filter results with `subset(wb$results(), kind == "matrix")`. Inspect one reference
+with `ref$methods()` and `ref$describe()` before reading its data. The latter shows
+the expected R format and a usage example without loading the payload.
 
 Use `wb$suggest(saved$pca, scope = "all")` to include installed packs. By default suggestions match the active catalog and the available types, without sending data to an external service. The table shows matching arguments, missing input kinds, required parameters and outputs. A type match is a starting point. Check model family, table schema, cell coverage and the method's scientific assumptions. The default guide prints a call template. The compact view separates required arguments from optional example choices and shows defaults, output selectors and declared method conventions. The list format returns quietly. When a short name is ambiguous, choose one of the qualified names in the error. Replace every `choose_*` placeholder with your choice. A guide never executes the method.
 

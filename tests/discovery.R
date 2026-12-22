@@ -57,3 +57,29 @@ compact <- capture.output(scwbClient:::.compact_guide(list(
   interface = spec, active = TRUE, outputs = spec$produces, call_text = "demo()")))
 stopifnot(any(grepl("score (double) Mean signal [signal available]", shown, fixed = TRUE)),
           any(grepl("$scores columns score?", compact, fixed = TRUE)))
+
+# Illustrative input choices remain visible without interpreting text as code.
+spec <- list(inputs = list(labels = list(kind = "cell_vector", required = FALSE,
+  help = "Alternative to field.\nSupply exactly one.")),
+  params = list(list(name = "field", type = "string", help = "Metadata name.")))
+notes <- scwbClient:::.input_notes(spec)
+stopifnot(length(notes) == 2L, !any(grepl("\n", notes)),
+          startsWith(notes[1], "labels = choose_labels"), startsWith(notes[2], "field = choose_field"))
+wb <- scwb_open(path, read_only = TRUE)
+messages <- capture.output({
+  stopifnot(is.null(wb$matrix), !is.function(wb$not_a_method))
+}, type = "message")
+stopifnot(any(grepl("wb$data(ref)", messages, fixed = TRUE)),
+          any(grepl("ls(wb)", messages, fixed = TRUE)), is.null(wb[["matrix"]]))
+err <- function(expr) tryCatch(expr, error = conditionMessage)
+stopifnot(grepl("subset(wb$results()", err(wb$results(kind = "matrix")), fixed = TRUE),
+          grepl("ref$methods()", err(wb$method("matrix")), fixed = TRUE))
+if (nzchar(system.file(package = "scwbStatistics"))) {
+  g <- wb$guide("scwbstatistics::matrix_group_reduce", format = "list")
+  stopifnot(grepl("groups = choose_groups", g$call_text, fixed = TRUE),
+            grepl("group_field = choose_group_field", g$call_text, fixed = TRUE),
+            length(parse(text = g$call_text)) == 1L)
+  if ("groups" %in% g$example$arguments)
+    stopifnot(identical(g$call$groups, quote(choose_groups)), is.null(g$call$group_field))
+}
+wb$close()

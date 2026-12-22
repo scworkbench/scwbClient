@@ -9,7 +9,10 @@ for durable access.
 }
 \section{Methods}{
 \code{wb$describe(ref)} returns the resolved key, operation, output, kind, state and
-expected format without reading the data payload.
+expected format without reading the data payload. The \code{example} field
+shows how to inspect a value of this kind. Run \code{ref$dimensions()} for
+matrices and spaces or \code{ref$columns()} for tables. Use
+\code{ref$coordinates()} for a matrix of coordinates in any dimension.
 
 \code{wb$data(ref)} retrieves the value for analysis. Pass the original
 reference directly as an input to other operations. The returned data

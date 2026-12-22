@@ -61,6 +61,17 @@ arguments, defaults, the call template, named outputs and the declared algorithm
 and definition when available. Use \code{format = "list"} to retrieve the
 guide silently. The call_text field includes named output selectors, call is an R expression,
 and parameters and outputs are named lists.
+Check \code{guide$input_notes} for help on optional primitive inputs and
+parameters mentioned by name in that help. These notes also appear as
+comments in \code{guide$call_text}. They never set argument values.
+A pack can include example arguments in its template to demonstrate one
+valid choice among alternatives.
+
+Use \code{ls(wb)} for client bindings and \code{ref$methods()} for reference
+methods. Missing client bindings accessed with \code{$} emit a hint and
+return \code{NULL}. Use \code{wb[["name"]]} for silent optional probes.
+To filter retained results use \code{subset(wb$results(), kind == "matrix")}.
+
 Inspect \code{guide$outputs[[output_name]]$columns} for the ordered fields
 of a table or tabular primitive view. Each entry records its name, type,
 description and optional condition \code{when}. Names in braces expand from

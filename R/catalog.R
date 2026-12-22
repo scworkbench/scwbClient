@@ -127,7 +127,8 @@
   ids <- names(specs)
   hits <- if (id %in% ids) id else ids[sub("^.*::", "", ids) == id]
   if (!length(hits))
-    .abort("Unknown operation ", id, ". Use wb$search() to inspect installed packs.")
+    .abort("Unknown operation ", id, ". Use wb$search() to inspect installed packs.",
+           if (!is.null(.result_format(id, NULL))) paste0(" ", .primitive_hint(id)))
   if (length(hits) > 1L) {
     choices <- paste0('wb$guide("', hits, '", format = "list")')
     stop(errorCondition(paste0("Ambiguous operation ", id, ". Choose a qualified name: ",

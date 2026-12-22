@@ -5,7 +5,8 @@
     obs_table = , feature_table = "data frame",
     cell_vector = "named vector",
     cell_vector_family = "long table or key-by-cell matrix",
-    space = , space_2d = "cells by dimensions (cell_id, x, y for 2D)",
+    space = "matrix (cells by dimensions), or data frame (cell_id, x, y) for 2D",
+    space_2d = "data frame (cell_id, x, y)",
     matrix = "matrix handle (features by cells)",
     path_2d_family = "data frame (key, point, x, y)",
     space_path_family = "data frame (space_id, path_id, point, dim, value)",
@@ -35,10 +36,22 @@
   as.data.frame(stats::setNames(values, cols), row.names = NULL, stringsAsFactors = FALSE)
 }
 
+# Examples are strings derived from the kind only. Neither display nor
+# describe() should materialize the result to discover dimensions or columns.
+.read_example <- function(x) {
+  if (x$state == "unresolved") return("wb$history(ref)")
+  switch(x$kind,
+    cell_vector = "v <- ref$data(); head(v); head(names(v))",
+    matrix = "ref$dimensions(); m <- wb$data(ref); m[1, 1, drop = FALSE]",
+    space = , space_2d = "ref$dimensions(); xy <- ref$coordinates(); xy[, 1]",
+    obs_table = , feature_table = "ref$columns(); ref$rows(limit = 6L)",
+    .data_hint(x, "ref"))
+}
+
 .describe_result <- function(ctx, ref) {
   x <- .resolve(ctx, ref)
   list(key = x$key, operation = x$operation, output = x$output, kind = x$kind, state = x$state,
-       format = .result_format(x$kind))
+       format = .result_format(x$kind), example = .read_example(x))
 }
 
 .result_data <- function(ctx, ref) {

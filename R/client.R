@@ -242,7 +242,10 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$sessions <- function() { .open(ctx); scworkbench::wb_session_list(ctx$root) }
   wb$resume <- function(workspace = NULL) .resume(ctx, workspace)
   wb$staged <- function() .index(ctx, TRUE)
-  wb$results <- function() .index(ctx, FALSE)
+  wb$results <- function(...) {
+    if (...length()) .abort('Filter the returned table, e.g. subset(wb$results(), kind == "matrix").')
+    .index(ctx, FALSE)
+  }
   wb$get <- function(key) .get_ref(ctx, key)
   wb$handoff <- function(required = character()) .handoff(ctx, required)
   wb$verify <- function(required = character(), progress = FALSE) .verify(ctx, required, progress)
@@ -329,4 +332,26 @@ print.scwb_client <- function(x, ...) {
                retained = index[index$state == "retained", , drop = FALSE],
                unresolved = index[index$state != "retained", , drop = FALSE],
                decisions = .decisions(ctx), staged = .index(ctx, TRUE), sessions = sessions))
+}
+
+# A missing binding still returns NULL for is.null() and is.function() probes.
+# R resolves $ before trying to call the result, so give the hint on lookup.
+`$.scwb_client` <- function(x, name) {
+  if (exists(name, envir = x, inherits = FALSE)) return(x[[name]])
+  hint <- switch(name,
+    meta = "Inspect wb$summary() or wb$results().",
+    run_op = "Use wb$search() and wb$guide(operation), then call wb$ops$namespace$operation(...).",
+    if (!is.null(.result_format(name, NULL))) .primitive_hint(name) else {
+      near <- agrep(name, ls(x), max.distance = 1L, value = TRUE)
+      if (nchar(name) >= 4L && length(near) == 1L) paste0("Did you mean wb$", near, "()?")
+      else "Use ls(wb) for client bindings or wb$search() for operations."
+    })
+  message("No client binding wb$", name, ". ", hint)
+  NULL
+}
+
+.primitive_hint <- function(kind) {
+  read <- if (kind == "model_ref") "Pass the reference to an operation." else
+    if (kind == "graph") "Use wb$data(ref) after retention." else "Use wb$data(ref) or ref$data()."
+  paste(kind, "is a primitive kind.", read, "Inspect ref$methods().")
 }

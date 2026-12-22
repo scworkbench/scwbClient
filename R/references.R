@@ -14,7 +14,7 @@
 print.scwb_ref <- function(x, ...) {
   cat("<", x$kind, "> ", x$state, "  ", x$key, "\n", sep = "")
   if (x$state == "unresolved") cat("  Inspect wb$history(ref)\n")
-  else cat("  ", .result_format(x$kind), "  ", .data_hint(x, "ref"), "\n", sep = "")
+  else cat("  ", .result_format(x$kind), "  ", .read_example(x), "\n", sep = "")
   available <- tryCatch(x$methods(), error = function(e) NULL)
   if (length(available)) cat("  Methods  ", paste0(available, "()", collapse = "  "), "\n", sep = "")
   invisible(x)

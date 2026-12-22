@@ -16,6 +16,8 @@ reject <- function(expr) stopifnot(inherits(try(force(expr), silent = TRUE), "tr
 generate <- function(client) client$ops$core$metadata_cell_vector(source_column = "group", vector_name = "condition")
 out <- generate(wb)
 v <- out$vector
+stopifnot(grepl("names(v)", v$describe()$example, fixed = TRUE),
+          any(grepl("named vector", capture.output(print(v)), fixed = TRUE)))
 stopifnot(all(c("data","preview","history","methods","describe","keep") %in% v$methods()),
           identical(v$data(), wb$data(v)), identical(v$preview(2), wb$preview(v, 2)),
           identical(v$describe(), wb$describe(v)), identical(v$history(), wb$history(v)))
