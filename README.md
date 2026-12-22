@@ -554,3 +554,43 @@ are undeclared and which values differ. The exact column refers to declared
 capabilities only. Verify each method's scientific assumptions independently.
 `wb$validation()` shows pack-reported evidence without rerunning the tests.
 Missing evidence leaves compatibility unknown.
+
+## Import a trusted Seurat object
+
+Use a matching core build with the external intake SDK, SeuratObject 5
+and a Seurat object with one counts layer per assay. Start with a new bundle.
+
+```r
+scworkbench::wb_close_bundle(scworkbench::wb_init_bundle("incoming.bundle"))
+wb <- scwbClient::scwb_open("incoming.bundle")
+report <- wb$import_seurat("analysis.rds")
+print(report)
+saveRDS(report$source_ref, "source-ref.rds")
+wb$close()
+```
+
+This imports counts, reductions and cell metadata even when no adapter is
+active. For another import, activate trusted adapter packages before calling
+`import_seurat` to allow a unique compatible fit to be adopted automatically.
+Use `auto = FALSE` to review first. Only packages explicitly activated on
+this client contribute adapters. Inspect them with `wb$import_adapters()`.
+
+To add a fit later, open the same bundle with the chosen adapter package.
+The following example assumes `package_name` names a trusted installed
+adapter for that source. Review each candidate's path and target. Assign
+the complete selected record to `choice` before running the final call.
+
+```r
+wb <- scwbClient::scwb_open("incoming.bundle", packs = package_name)
+source <- readRDS("source-ref.rds")
+choices <- wb$plan_adoption(source)
+str(choices)
+# After review, use the selection from the chosen record.
+result <- wb$adopt(source, choice$selection)
+wb$close()
+```
+
+Retry adoption with the same selection and source. An existing receipt
+contributes zero new fits. For in-memory imports pass the original object
+as `capture` to planning, adoption and replay. See `?scwb_open` for the
+generic import callback and receipt methods.

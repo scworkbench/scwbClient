@@ -12,7 +12,8 @@ scwb_open(path, packs = character(), workspace_root = NULL,
 \arguments{
   \item{path}{Directory of an existing scworkbench bundle.}
   \item{packs}{Trusted installed pack package names or exact operation namespaces to activate. Packs
-    already activated in this R process remain available.}
+    already activated in this R process remain available for ordinary
+    operations. Import adapters require activation on this client.}
   \item{workspace_root}{Directory for durable sessions, outside the bundle.
     Defaults to the bundle path with \code{.sessions} appended.}
   \item{read_only}{Logical. Prevent execution, promotion and resumption.}
@@ -48,7 +49,7 @@ you need, then close the reader before opening a writer. For example,
 keys <- wb$keys(refs)
 info <- wb$summary()
 wb$close()
-wb <- scwb_open(info$path, packs = info$packs$package, read_only = FALSE)
+wb <- scwb_open(info$path, packs = info$activated, read_only = FALSE)
 refs <- wb$reopen(keys)
 }
 If you chose a custom \code{workspace_root}, pass it again. The error
@@ -101,6 +102,42 @@ pass a single named output.
     operations appear under \code{core}. Pass a result collection to a supported
     input or select an individual output reference. Outputs use exact names.}
 }
+}
+\section{Import and external fits}{
+Use a core build with the external intake SDK and only trusted objects, RDS
+files and pack code. Imports and adoption require a writable client with no
+active session. Activate packs with \code{packs} on open or via
+\code{wb$activate()}. Inspect \code{wb$summary()$activated} for this
+client's choices and \code{wb$import_adapters()} for their declarations.
+Discovery and activation alone do not run planners.
+\describe{
+  \item{\code{wb$import_seurat(x, auto = TRUE)}}{Import new cells,
+    metadata, an exact counts layer per assay and all reductions from
+    a Seurat object or RDS path using SeuratObject 5 or later.}
+  \item{\code{wb$import_source(x, source_type, base, auto = TRUE)}}{
+    General form. The trusted function \code{base(view)} receives the
+    decoded capture and returns named base arguments for
+    \code{scworkbench::wb_ingest_apply}, including \code{set_name},
+    \code{cell_ids} and a named list of coordinate matrices in \code{spaces}.
+    Core supplies bundle and source identity.}
+  \item{\code{wb$plan_adoption(source_ref, capture = NULL)}}{
+    Reinspect an imported source after activation. Supply the original
+    object for memory captures. File imports can reuse a verified file.}
+  \item{\code{wb$adopt(source_ref, selection, capture = NULL)}}{
+    Pass one complete selection from an inspected candidate. Retry this
+    call with the same arguments to reuse an existing receipt without
+    importing cells again.}
+  \item{\code{wb$adoption_receipts()}, \code{wb$replay_adoption(receipt, capture = NULL)}}{
+    Read receipts and check conversion against the original capture.
+    Replay does not fit a model.}
+}
+Imports return \code{counts}, \code{base}, \code{source_ref},
+\code{candidates} and the number of newly \code{adopted} fits.
+Only a unique compatible candidate may be adopted automatically.
+Set \code{auto = FALSE} to review before adopting. Inspect each candidate's
+status, message and selection on ambiguity or failure. Base data remain
+committed independently of specialist conversion. An in-memory capture
+identifies the serialized object without claiming file provenance.
 }
 \section{Sessions and results}{
 \describe{

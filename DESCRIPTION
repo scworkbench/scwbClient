@@ -11,4 +11,4 @@ License: MIT + file LICENSE
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
 Imports: jsonlite, rlang (>= 1.0.0), processx, ps, scworkbench (>= 0.1.14), stats, utils
-Suggests: BPCells, DBI, ggplot2 (>= 3.4.0)
+Suggests: SeuratObject (>= 5.0.0), BPCells, DBI, ggplot2 (>= 3.4.0)

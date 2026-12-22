@@ -26,6 +26,9 @@
     tryCatch({
       record <- scworkbench::wb_operation_pack_validate(pkg, lib.loc = dirname(root),
                                                        manifest_only = TRUE)
+      adoption <- vapply(record$contracts, function(op)
+        length(op$supported_external_state_adoptions) > 0L, logical(1))
+      record$interfaces <- record$interfaces[!names(record$interfaces) %in% names(adoption)[adoption]]
       for (spec in record$interfaces) .schema(spec)
       record
     }, error = function(e) {

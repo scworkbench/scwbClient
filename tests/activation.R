@@ -37,3 +37,13 @@ if (nzchar(system.file("scworkbench", "operation-pack.json", package = "scwbNetw
   stopifnot(wb$search(found$operation[1], scope = "active")$active[1])
   wb$close()
 }
+
+if ("scwbNetworks" %in% scworkbench::wb_operation_packs()$package) {
+  wb <- scwb_open(path, read_only = TRUE)
+  wb$refresh()
+  stopifnot(!length(wb$summary()$activated), !length(wb$import_adapters()))
+  wb$activate("scwbnetworks")
+  wb$refresh()
+  stopifnot(identical(wb$summary()$activated, "scwbNetworks"))
+  wb$close()
+}

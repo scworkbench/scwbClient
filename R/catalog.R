@@ -10,12 +10,13 @@
 .activate <- function(packs) {
   if (!is.character(packs) || anyNA(packs) || any(!nzchar(packs)))
     .abort("Supply installed pack package names.")
-  if (!length(packs)) return(invisible(NULL))
+  if (!length(packs)) return(character())
   active <- .registry()
   registry <- .pack_names(active)
   # Resolve the full request before invoking any package code.
   resolved <- vapply(packs, .resolve_pack, "", registry = registry)
   for (p in setdiff(resolved, active$package)) scworkbench::wb_operation_pack_load(p)
+  unique(unname(resolved))
 }
 
 .resolve_pack <- function(name, registry) {
@@ -95,8 +96,12 @@
 
 .refresh <- function(ctx, client, packs) {
   .open(ctx)
-  .activate(packs)
-  ids <- scworkbench::wb_list_ops()
+  packages <- union(as.character(ctx$activated), .activate(packs))
+  # Hide private adoption operations from ordinary handles across the
+  # process. Only this client's explicit package choices authorize intake.
+  adapters <- .import_adapters(packages)
+  other <- .import_adapters(setdiff(.registry()$package, packages))
+  ids <- setdiff(scworkbench::wb_list_ops(), c(names(adapters), names(other)))
   specs <- .named(lapply(ids, scworkbench::wb_op_interface), ids)
   generation <- new.env(parent = emptyenv())
   ops <- new.env(parent = emptyenv())
@@ -112,6 +117,8 @@
   .bind_short_names(ops)
   lockEnvironment(ops, bindings = TRUE)
   ctx$examples <- .example_index(.registry(), specs)
+  ctx$activated <- packages
+  ctx$adapters <- adapters
   ctx$installed <- NULL
   ctx$specs <- specs
   ctx$registry <- .registry()

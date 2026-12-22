@@ -11,7 +11,7 @@
          "save any needed keys with keys <- wb$keys(refs) before reopening.\n",
          "wb$close()\n",
          "wb <- scwbClient::scwb_open(", deparse1(ctx$path),
-         ", packs = ", deparse1(as.character(ctx$registry$package)), root,
+         ", packs = ", deparse1(ctx$activated), root,
          ", read_only = FALSE)\n",
          "Retained results remain available. Restore saved refs with refs <- wb$reopen(keys) ",
          "and select operations again from wb$ops.")
@@ -184,7 +184,7 @@
   list(path = ctx$path, read_only = ctx$read_only, paused = ctx$paused,
        workspace = ctx$s$durable$workspace, matrices = data$matrices,
        spaces = data$spaces, cell_sets = data$cell_sets, packs = ctx$registry,
-       operations = length(ctx$specs))
+       activated = ctx$activated, operations = length(ctx$specs))
 }
 
 # Resolve symlinked ancestors even when the last directory does not exist yet.
@@ -233,6 +233,30 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
     if (!length(packs) || !all(vapply(packs, function(p) is.character(p) && length(p) > 0L, logical(1))))
       .abort("Supply installed pack package names.")
     .refresh(ctx, wb, unlist(packs, use.names = FALSE))
+  }
+  wb$import_adapters <- function() { .open(ctx); ctx$adapters }
+  wb$import_source <- function(x, source_type, base, auto = TRUE) {
+    .import_writer(ctx)
+    .import_report(scworkbench::wb_external_import(ctx$b, x, source_type, base,
+                                                   adapters = ctx$adapters, auto = auto))
+  }
+  wb$import_seurat <- function(x, auto = TRUE)
+    wb$import_source(x, "Seurat", .seurat_base, auto)
+  wb$plan_adoption <- function(source_ref, capture = NULL) {
+    .open(ctx)
+    scworkbench::wb_external_plan(ctx$b, source_ref, capture, adapters = ctx$adapters)
+  }
+  wb$adopt <- function(source_ref, selection, capture = NULL) {
+    .import_writer(ctx)
+    scworkbench::wb_external_adopt(ctx$b, source_ref, selection, capture, adapters = ctx$adapters)
+  }
+  wb$adoption_receipts <- function() {
+    .open(ctx)
+    scworkbench::wb_external_receipts(ctx$b)
+  }
+  wb$replay_adoption <- function(receipt, capture = NULL) {
+    .open(ctx)
+    scworkbench::wb_external_replay(ctx$b, receipt, capture, adapters = ctx$adapters)
   }
   wb$methods <- scwb_methods
   wb$search <- function(query = "", ..., produces = NULL, from = NULL,
