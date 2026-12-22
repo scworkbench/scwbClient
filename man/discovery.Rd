@@ -12,6 +12,11 @@ activated packs. Select \code{scope = "active"} or \code{scope = "all"}
 when searching or suggesting. Results include \code{package}, \code{namespace}, \code{active}
 and \code{activate}. For example, try \code{wb$search("Leiden")}, then
 \code{wb$guide("scwbnetworks::graph_communities", format = "compact")}.
+Search returns all matches in a data frame. Printing previews up to eight
+rows in search order and reports the total. For example, use
+\code{hits <- wb$search("de")} and \code{print(hits, full = TRUE)} to
+inspect every match and activation command. Use \code{as.data.frame(hits)}
+for ordinary data frame printing. Filtering and indexing use the full table.
 The first all-pack lookup reads visible R library declarations and caches
 them until \code{wb$refresh()}. A preview does not load an inactive pack,
 verify its runner or guarantee the package will activate.

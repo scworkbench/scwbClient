@@ -189,7 +189,30 @@
       message("No exact capability match. Try explain = TRUE to inspect conflicts and missing declarations.")
   }
   rownames(out) <- NULL
-  .availability(ctx, out)
+  structure(.availability(ctx, out), class = c("scwb_search", "data.frame"))
+}
+
+# Keep the catalogue's relevance and capability ordering. Only the printed
+# projection is bounded. An explicit column selection uses ordinary printing.
+print.scwb_search <- function(x, ..., full = FALSE) {
+  tab <- as.data.frame(x)
+  if (full || !all(c("operation", "title", "namespace", "activate", "package", "active") %in% names(tab))) {
+    print(tab, ...)
+    return(invisible(x))
+  }
+  n <- nrow(tab)
+  cat(sprintf("Showing %d of %d matching operations. Use print(..., full = TRUE) for all rows and columns.\n",
+              min(n, 8L), n))
+  if (n && !any(c("exact", "deprecated") %in% names(tab)) && !...length()) {
+    preview <- utils::head(tab, 8L)
+    cat(sprintf("%s. %s [%s, %s] %s\n", rownames(preview), preview$operation,
+                preview$package, ifelse(preview$active, "active", "inactive"),
+                preview$title), sep = "")
+  } else if (n) {
+    columns <- setdiff(names(tab), c("namespace", "activate"))
+    print(utils::head(tab[columns], 8L), ...)
+  }
+  invisible(x)
 }
 
 .help_op <- function(spec, examples = list()) {
