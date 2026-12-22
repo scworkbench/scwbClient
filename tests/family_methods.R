@@ -32,3 +32,15 @@ stopifnot(!length(methods_for(NULL,list(kind="matrix"))),
   identical(field(sp,"path_ids"),"q"),
   identical(field(sp,"points")$value,c(4,3,7)),
   identical(field(model,"engine"),"example"),identical(field(model,"in_space_id"),"in"))
+
+# Only core fields can supply the ordered axis and registered capture.
+model$cells <- model$cell_id <- "unverified"
+stopifnot(identical(field(model, "metadata"), list()),
+  is.null(field(model, "cells")), is.null(field(model, "source_ref")))
+model$meta <- list(label = "example", enabled = TRUE, count = 2L, threshold = 1.0)
+model$fitted_cell_ids <- c("c2", "c1")
+model$model_source_ref <- list(source_id = "capture", sha256 = strrep("a", 64))
+stopifnot(identical(field(model, "metadata"), model$meta),
+  identical(field(model, "cells"), model$fitted_cell_ids),
+  identical(field(model, "source_ref"), model$model_source_ref),
+  all(c("metadata", "cells", "source_ref") %in% scwb_methods("model_ref")$method))

@@ -23,6 +23,15 @@ For a feature table with a canonical text feature ID column,
 \code{ref$features()} gives the unique IDs in order of first appearance.
 The corresponding workbench methods remain available.
 
+On staged and reopened models, \code{model$metadata()} returns a named
+list of pack descriptors. Each value is a plain, nonmissing character,
+logical, integer or finite double scalar. The result is an empty list
+when no descriptors were recorded. Use \code{model$cells()} for the
+ordered fitted cell IDs and \code{model$source_ref()} for the registered
+capture's \code{source_id} and \code{sha256}. These two methods return
+\code{NULL} when core has no corresponding record. Use
+\code{model$certificate()} for the retained artifact's provenance.
+
 \code{saved <- ref$keep()} publishes one selected output with its required
 companions and returns its retained reference. To select all outputs of a
 run together, use \code{saved <- fit$keep()}. This returns a named output
