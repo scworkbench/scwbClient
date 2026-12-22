@@ -8,9 +8,12 @@ scwb_open(path, packs = character(), workspace_root = NULL,
           read_only = FALSE, resume = NULL,
           progress = getOption("scwbClient.progress", TRUE),
           interval = getOption("scwbClient.interval", 30), immutable = FALSE,
-          recovery = getOption("scwbClient.recovery", TRUE))
+          recovery = getOption("scwbClient.recovery", TRUE),
+          quiet = getOption("scwbClient.quiet", FALSE))
 }
 \arguments{
+  \item{quiet}{Suppress opening and retention reminders and skip automatic
+    recovery hints for this client. Warnings and progress are independent.}
   \item{recovery}{Show recovery hints for uncaught R errors by default.
     Set FALSE to disable hints for this client.}
   \item{path}{Directory of an existing scworkbench bundle.}
@@ -39,6 +42,13 @@ Expose registered operations as named R functions. Keep the current
 durable session handle and return named references to operation outputs.
 }
 \details{
+Opening reports bundle counts, including ingestion runs and current
+decisions. After retention, copy the printed \code{wb$get()} call to
+retrieve the first selected output in a fresh client. Error hints show
+up to three recent selected outputs from this client. Use
+\code{wb$results()} for the full listing and \code{wb$history()} to
+check previous runs.
+
 Opening a client at the top level installs a shared error listener by
 default. If the first open occurs inside a function or local handler,
 call \code{wb$recovery()} at the top level to install the listener.

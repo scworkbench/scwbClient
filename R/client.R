@@ -171,6 +171,7 @@
   selected <- lapply(keys, function(k) ctx$saved[[k]])
   if (any(vapply(selected, function(x) is.null(x) || x$state != "retained", logical(1))))
     .abort("Publication completed but references are unresolved. Inspect wb$receipt() and wb$history().")
+  ctx$recent <- utils::head(c(unname(selected), ctx$recent), 3L)
   if (warn && nrow(omitted))
     message("Retention finished. Check wb$handoff() for unresolved outputs and wb$receipt() for companions.")
   if (warn) .review_advisory(ctx, rec$provenance_snapshot_id)
@@ -204,7 +205,10 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
                       read_only = FALSE, resume = NULL,
                       progress = getOption("scwbClient.progress", TRUE),
                       interval = getOption("scwbClient.interval", 30), immutable = FALSE,
-                      recovery = getOption("scwbClient.recovery", TRUE)) {
+                      recovery = getOption("scwbClient.recovery", TRUE),
+                      quiet = getOption("scwbClient.quiet", FALSE)) {
+  if (!is.logical(quiet) || length(quiet) != 1L || is.na(quiet))
+    .abort("Set quiet to TRUE or FALSE.")
   if (!is.logical(recovery) || length(recovery) != 1L || is.na(recovery))
     .abort("Set recovery to TRUE or FALSE.")
   if (!is.logical(progress) || length(progress) != 1L || is.na(progress))
@@ -221,6 +225,7 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   ctx$pid <- Sys.getpid()
   ctx$owner <- new.env(parent = emptyenv())
   ctx$saved <- new.env(parent = emptyenv())
+  ctx$quiet <- quiet
   ctx$progress <- progress
   ctx$interval <- interval
   ctx$read_only <- read_only
@@ -317,6 +322,9 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
       inherits(refs[[1L]], "scwb_ref")
     saved <- .keep(ctx, refs, .prefix, .description, .include, .warn,
                    as.list(substitute(list(...)))[-1L])
+    if (!ctx$quiet) message("Retained ", length(saved),
+      if (length(saved) == 1L) " selected output." else " selected outputs.",
+      " After reopening, use wb$results() or ", .reuse_call(ctx$recent[[1L]]))
     if (single) unclass(saved)[[1L]] else saved
   }
   wb$capsule <- function(name, inputs, script, outputs, purpose, rationale, catalog_review,
@@ -364,7 +372,10 @@ scwb_open <- function(path, packs = character(), workspace_root = NULL,
   wb$refresh(packs)
   if (!is.null(resume)) wb$resume(resume)
   top_level <- sys.nframe() == 1L
-  if (recovery) .recovery_enable(ctx, TRUE, top_level)
+  if (!quiet) {
+    .opening_message(ctx)
+    if (recovery) .recovery_enable(ctx, TRUE, top_level)
+  }
   ready <- TRUE
   wb
 }

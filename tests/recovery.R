@@ -20,18 +20,23 @@ wb$recovery()
 stopifnot(!length(hint()), length(globalCallingHandlers()) == length(before) + 1L)
 out <- generate("label")
 stopifnot(length(hint()) == 1L, grepl("wb$staged()", hint(), fixed = TRUE))
-saved <- wb$keep(out)
-stopifnot(length(hint()) == 1L, grepl("wb$results()", hint(), fixed = TRUE),
+notice <- capture.output(saved <- wb$keep(out), type = "message")
+call <- sprintf('wb$get("%s")', saved$vector$key)
+stopifnot(any(grepl(call, notice, fixed = TRUE)), any(grepl(call, hint(), fixed = TRUE)),
+          any(grepl("metadata_cell_vector$vector", hint(), fixed = TRUE)))
+stopifnot(any(grepl("wb$results()", hint(), fixed = TRUE)),
           !grepl("staged", hint()))
-other <- scwb_open(path, read_only = TRUE)
+opening <- capture.output(other <- scwb_open(path, read_only = TRUE), type = "message")
+stopifnot(any(grepl("10 cells, 1 artifact,", opening, fixed = TRUE)),
+          any(grepl("wb$history()", opening, fixed = TRUE)))
 other$recovery()
-stopifnot(length(hint()) == 1L)
+stopifnot(sum(grepl("[scworkbench]", hint(), fixed = TRUE)) == 1L)
 other$close()
 wb$recovery(FALSE)
 stopifnot(!length(hint()))
 wb$recovery()
 invisible(generate("other_label"))
-stopifnot(length(hint()) == 1L, grepl("staged", hint()), grepl("retained", hint()))
+stopifnot(any(grepl("staged", hint())), any(grepl("retained", hint())))
 wb$close()
 stopifnot(!length(hint()))
 
@@ -43,6 +48,7 @@ writeLines(c(
   'mode <- commandArgs(TRUE)[1]',
   'if (mode == "option") options(scwbClient.recovery = FALSE)',
   sprintf('wb <- if (mode == "off") scwbClient::scwb_open(%s, read_only = TRUE, recovery = FALSE) else scwbClient::scwb_open(%s, read_only = TRUE)', deparse(path), deparse(path)),
+  sprintf('stopifnot(identical(%s$key, "%s"))', call, saved$vector$key),
   'invisible(tryCatch(stop("caught"), error = function(e) NULL))',
   'bad_input <- function() -"label"',
   'bad_input()'
@@ -55,3 +61,12 @@ for (mode in c("on", "off", "option")) {
     length(grep("[scworkbench]", strsplit(result$stderr, "\n")[[1]], fixed = TRUE)) ==
       as.integer(mode == "on"))
 }
+
+silent <- capture.output({
+  wb <- scwb_open(path, quiet = TRUE, progress = FALSE)
+  result <- generate("quiet_label")
+  saved <- wb$keep(result)
+  stopifnot(!length(hint()))
+  wb$close()
+}, type = "message")
+stopifnot(!length(silent))

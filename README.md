@@ -8,7 +8,15 @@ Call `scwbClient::scwb_methods()` for the complete reference method catalogue, e
 
 An R client for working with an existing scworkbench bundle. Activated packs supply callable functions. The client maintains a durable session, and core records the operations and dependencies.
 
-## Recovery hints for R scripts
+## Reusing work across scripts
+
+Opening a bundle reports cells, artifacts, recorded runs (including ingestion) and current decisions. When retained artifacts are present, use `wb$results()` to browse keys and `wb$history()` to inspect the computations. After `wb$keep()`, the client prints a retrieval call for the first selected output. Copy the call into a later script after reopening the same bundle.
+
+If a subsequent step fails, the error hint includes retrieval calls for up to three recent selected outputs from this client. The total includes saved companions. The client makes no assumption about which operator produced results found at opening.
+
+Use `scwb_open(path, quiet = TRUE)` or set `options(scwbClient.quiet = TRUE)` to silence all three reminders. Progress, retention warnings and decision review notices have their own controls.
+
+### Recovery hints for R scripts
 
 Recovery hints are on by default. Open the bundle at the top level of the script or console.
 
