@@ -349,9 +349,17 @@ review_results <- wb$keep(labels = labels, markers = markers$markers,
 ```
 
 If you supply the membership table or the graph community result directly,
-the client can suggest this conversion from the active pack contracts.
-It leaves the conversion and choice of space to you. See
+the client can suggest a unique conversion from active or installed pack
+contracts. It shows the activation command for an inactive pack. You choose
+the matching space and run the conversion explicitly. See
 `tools/collection_chain.R` for a complete example.
+
+When reopening retained memberships for `slingshot_fit`, use
+`memberships$next_ops("communities")` to check installed converters.
+Activate `scwbNetworks` and convert against the full space used for the graph.
+Pass the resulting `$clusters` reference to `slingshot_fit(clusters = ...)`.
+If fitting a reviewed subset, supply `cell_ids` at fit time. The converter
+preserves the original community labels and requires exact node coverage.
 
 For a matrix with the following marker names, use an explicitly retained normalized matrix or an imported matrix ID available in your bundle. You can also use `norm$matrix` while that output is staged.
 

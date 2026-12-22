@@ -20,8 +20,8 @@
   tables <- Filter(function(x) x$kind %in% c("obs_table", "feature_table"), refs)
   if (!length(tables) || !identical(ctx$registry, .registry())) return(NULL)
   hints <- character()
-  for (op in ctx$specs) {
-    if (is.null(op$source_pack) || .deprecated_op(op) || length(op$produces) != 1L ||
+  for (op in .catalog_specs(ctx)) {
+    if (.deprecated_op(op) || length(op$produces) != 1L ||
         !.vector_target(input, op$produces[[1L]])) next
     required <- Filter(function(p) isTRUE(p$required), op$inputs)
     table <- names(Filter(function(p) !is.null(p$table_contract), required))
@@ -30,10 +30,17 @@
         any(vapply(op$params, function(p) isTRUE(p$required), logical(1)))) next
     candidates <- Filter(function(x) identical(required[[table]]$kind, x$kind), tables)
     if (!length(candidates)) next
+    preview <- NULL
+    activate <- ""
+    if (!op$op_name %in% names(ctx$specs)) {
+      preview <- .installed(ctx)$previews[[sub("::.*", "", op$op_name)]]
+      if (is.null(preview$contracts[[op$op_name]])) next
+      activate <- sprintf('Run wb$activate("%s") first. ', preview$package)
+    } else if (is.null(op$source_pack)) next
     choice <- scworkbench::wb_client_compatibility(
-      ctx$b, op$op_name, table, lapply(candidates, .native), session = ctx$s)
+      ctx$b, op$op_name, table, lapply(candidates, .native), session = ctx$s, preview = preview)
     if (!identical(choice$status, "unique")) next
-    hints <- c(hints, paste0("Convert ", choice$selected, " explicitly with wb$ops$",
+    hints <- c(hints, paste0(activate, "Convert ", choice$selected, " explicitly with wb$ops$",
       sub("::", "$", op$op_name, fixed = TRUE), "(", table, " = ..., ", axis,
       " = ...)$", names(op$produces), ". ", required[[axis]]$help))
   }
