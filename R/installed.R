@@ -42,7 +42,8 @@
   packs <- packs[!blocked]
   registry <- data.frame(namespace = ns[!blocked], package = vapply(packs, function(p) p$package, ""))
   specs <- do.call(c, lapply(packs, function(p) p$interfaces))
-  ctx$installed <- list(registry = registry, specs = specs, examples = .example_index(registry, specs))
+  ctx$installed <- list(registry = registry, specs = specs, previews = stats::setNames(packs, ns[!blocked]),
+                        examples = .example_index(registry, specs))
   ctx$installed
 }
 

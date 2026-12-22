@@ -101,7 +101,7 @@
     return(.edges(ctx, x))
   }
   if (x$kind == "model_ref")
-    .abort("Models have no data table. Pass the reference directly to an operation or inspect wb$history(ref).")
+    .abort("Models have no data table. Use ref$next_ops() to find consumers or inspect wb$history(ref).")
   .abort("No data binding for ", x$kind, ". Inspect wb$describe(ref) and wb$load(ref).")
 }
 

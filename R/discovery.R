@@ -83,6 +83,32 @@
   sum(hits) + 10 * (tolower(query) %in% c(op, x$op_name)) + 0.5 * produces
 }
 
+# Only check the supplied reference. Other inputs remain the analyst's choice.
+# Never activate a pack merely to inspect its declared interface.
+.direct_matches <- function(ctx, spec, from) {
+  slots <- names(Filter(function(p) .accepts(p$kind, from$kind), spec$inputs))
+  if (!length(slots)) return(NULL)
+  inactive <- !spec$op_name %in% names(ctx$specs)
+  preview <- if (inactive) .installed(ctx)$previews[[sub("::.*", "", spec$op_name)]]
+  if ((inactive && is.null(preview$contracts)) || (!inactive && is.null(spec$source_pack))) {
+    why <- if (inactive) "Activate pack to check contract" else "No pack preflight"
+    return(data.frame(slot = slots, status = "unknown", reason = why))
+  }
+  candidate <- list(result = .compat_candidate(from))
+  checks <- lapply(slots, function(slot) {
+    args <- list(ctx$b, spec$op_name, slot, candidate, session = ctx$s)
+    if (inactive) args$preview <- preview
+    check <- do.call(scworkbench::wb_client_compatibility, args)$checks
+    data.frame(slot = slot, status = check$status, reason = check$reason)
+  })
+  hits <- do.call(rbind, checks)
+  hits[hits$status != "incompatible", , drop = FALSE]
+}
+
+.match_status <- function(hits) {
+  if (any(hits$status == "compatible")) "compatible" else "unknown"
+}
+
 .suggest <- function(ctx, from, query, limit, scope) {
   .check_catalog(ctx)
   if (!is.character(query) || length(query) != 1L || is.na(query))
@@ -97,26 +123,38 @@
     if (!score) return(NULL)
     inputs <- spec$inputs
     required <- .required(inputs)
-    match <- if (is.null(from)) character() else names(Filter(function(p)
-      .accepts(p$kind, from$kind), inputs))
+    hits <- if (!is.null(from)) .direct_matches(ctx, spec, from)
+    match <- hits$slot
     if (!is.null(from) && !length(match)) return(NULL)
     available <- names(Filter(function(p) any(.accepts(p$kind, known$kind)), inputs))
     missing <- setdiff(required, available)
     params <- vapply(Filter(function(p) isTRUE(p$required), spec$params),
                      function(p) p$name, character(1))
-    data.frame(operation = spec$op_name, accepts = paste(match, collapse = ", "),
+    row <- data.frame(operation = spec$op_name, accepts = paste(match, collapse = ", "),
                missing_inputs = paste(missing, collapse = ", "),
                required_params = paste(params, collapse = ", "),
                outputs = paste(names(spec$produces), collapse = ", "),
                score = score, missing = length(missing), matched = length(intersect(required, match)),
                available = length(intersect(required, available)), nparams = length(params))
+    if (!is.null(from)) {
+      row$compatibility <- .match_status(hits)
+      row$reason <- paste(hits$slot, hits$status, hits$reason, sep = " / ", collapse = " | ")
+    }
+    row
   })
   rows <- Filter(Negate(is.null), rows)
-  if (!length(rows)) return(.availability(ctx, data.frame(operation = character(), accepts = character(),
-    missing_inputs = character(), required_params = character(), outputs = character())))
+  if (!length(rows)) {
+    empty <- data.frame(operation = character(), accepts = character(),
+      missing_inputs = character(), required_params = character(), outputs = character())
+    if (!is.null(from)) empty$compatibility <- empty$reason <- character()
+    return(.availability(ctx, empty))
+  }
   x <- do.call(rbind, unname(rows))
-  ord <- order(-x$score, x$missing, -x$matched, x$nparams, x$available, x$operation)
-  ans <- x[ord[seq_len(min(limit, nrow(x)))], 1:5, drop = FALSE]
+  uncertain <- if (is.null(from)) rep(FALSE, nrow(x)) else x$compatibility == "unknown"
+  ord <- order(uncertain, -x$score, x$missing, -x$matched, x$nparams, x$available, x$operation)
+  fields <- c("operation", "accepts", "missing_inputs", "required_params", "outputs",
+              if (!is.null(from)) c("compatibility", "reason"))
+  ans <- x[ord[seq_len(min(limit, nrow(x)))], fields, drop = FALSE]
   rownames(ans) <- NULL
   .availability(ctx, ans)
 }
@@ -145,8 +183,9 @@
   hits <- .inputs(ctx, spec)
   if (!is.null(from)) {
     from <- .resolve(ctx, from)
-    slots <- names(Filter(function(p) .accepts(p$kind, from$kind), spec$inputs))
-    if (!length(slots)) .abort("This result does not match an input kind of ", spec$op_name)
+    slots <- .direct_matches(ctx, spec, from)$slot
+    if (!length(slots)) .abort("No matching input contract for ", spec$op_name,
+                               ". Inspect ref$next_ops() for alternatives.")
     if (length(slots) > 1L) .abort("Multiple matching inputs. Choose explicitly from ", paste(slots, collapse = ", "))
   } else slots <- character()
   info <- .availability(ctx, data.frame(operation = spec$op_name))
@@ -251,4 +290,18 @@
   if (!length(c(m$algorithm, m$definition)))
     emit("Description", spec$description)
   invisible(g)
+}
+
+print.scwb_next_ops <- function(x, ..., full = FALSE) {
+  tab <- as.data.frame(x)
+  if (full || ...length() || !nrow(tab) ||
+      !all(c("operation", "compatibility", "active", "accepts", "outputs", "missing_inputs") %in% names(tab))) {
+    print(tab, ...)
+    return(invisible(x))
+  }
+  cat("Input matches. Other inputs checked by kind only. Use print(..., full = TRUE) for reasons.\n")
+  cat(sprintf("%s [%s%s] %s -> %s%s\n", tab$operation, tab$compatibility,
+              ifelse(tab$active, "", ", inactive"), tab$accepts, tab$outputs,
+              ifelse(nzchar(tab$missing_inputs), paste0(" | missing ", tab$missing_inputs), "")), sep = "")
+  invisible(x)
 }

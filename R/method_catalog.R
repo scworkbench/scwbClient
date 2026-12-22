@@ -21,6 +21,7 @@
   intrinsic <- switch(.method_group(kind),
     basic = .basic_spec(kind), family = .family_spec(kind), graph = .graph_spec(kind))
   shared <- c(methods = "List method names available on this reference.",
+              next_ops = "Find operations accepting this reference and inspect input contracts.",
               history = "Inspect the producing run and provenance.",
               describe = "Identify the result, key, format and state.",
               preview = if (kind %in% c("model_ref", "graph")) "Describe this result." else

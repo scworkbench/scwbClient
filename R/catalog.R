@@ -156,13 +156,19 @@
   specs <- Filter(function(spec) {
     (include_deprecated || !.deprecated_op(spec)) &&
       (is.null(produces) || any(vapply(spec$produces, function(p)
-        identical(p$primitive_kind, produces), logical(1)))) &&
-      (is.null(from) || any(vapply(spec$inputs, function(p)
-        .accepts(p$kind, from$kind), logical(1))))
+        identical(p$primitive_kind, produces), logical(1))))
   }, .catalog_specs(ctx, scope))
   scores <- vapply(specs, .score, numeric(1), query = query)
   hits <- if (length(scores)) order(-scores, names(specs)) else integer()
   specs <- specs[hits[scores[hits] > 0]]
+  if (!is.null(from)) {
+    matches <- lapply(specs, .direct_matches, ctx = ctx, from = from)
+    keep <- vapply(matches, NROW, integer(1)) > 0L
+    compatibility <- vapply(matches[keep], .match_status, "")
+    ord <- order(compatibility == "unknown")
+    specs <- specs[keep][ord]
+    compatibility <- compatibility[ord]
+  }
   check <- function(spec, mode) {
     caps <- spec[["method"]]$capabilities
     keys <- names(filters)
@@ -177,6 +183,7 @@
   out <- data.frame(operation = vapply(specs, function(x) x$op_name, ""),
                     title = vapply(specs, function(x) paste(x$title, collapse = " "), ""),
                     row.names = NULL)
+  if (!is.null(from)) out$compatibility <- unname(compatibility)
   if (include_deprecated) out$deprecated <- vapply(specs, .deprecated_op, logical(1))
   if (explain) {
     out$exact <- exact
@@ -205,8 +212,10 @@ print.scwb_search <- function(x, ..., full = FALSE) {
               min(n, 8L), n))
   if (n && !any(c("exact", "deprecated") %in% names(tab)) && !...length()) {
     preview <- utils::head(tab, 8L)
+    state <- ifelse(preview$active, "active", "inactive")
+    if ("compatibility" %in% names(preview)) state <- paste(state, preview$compatibility, sep = ", ")
     cat(sprintf("%s. %s [%s, %s] %s\n", rownames(preview), preview$operation,
-                preview$package, ifelse(preview$active, "active", "inactive"),
+                preview$package, state,
                 preview$title), sep = "")
   } else if (n) {
     columns <- setdiff(names(tab), c("namespace", "activate"))

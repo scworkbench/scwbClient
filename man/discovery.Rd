@@ -44,6 +44,20 @@ from search and suggestions by default. Include them in search explicitly
 or select one directly by name. Use \code{wb$help()} for its replacement.
 
 
+\code{ref$next_ops(query = "", limit = Inf, scope = c("all", "active"))}
+lists candidate operations for one staged or retained result. The default
+printout is compact. Use \code{print(hits, full = TRUE)} for the underlying
+table, including per-slot reasons and activation commands. For instance,
+\code{fit$model$next_ops("curves")} looks for curve operations.
+Search, suggestions and guides with \code{from} check matching direct slots
+using core's compatibility resolver. A proven mismatch removes that slot.
+At least one confirmed slot gives an operation status of \code{compatible}.
+Otherwise a remaining candidate is \code{unknown}. This includes
+core operations without a pack contract and cases with insufficient evidence.
+Inactive pack checks use installed declarations without activating the pack.
+Check the reason for each slot and rerun after activating a trusted pack.
+Confirmed operations rank ahead of unknowns within ordinary search and suggestions.
+
 \code{wb$suggest(from = NULL, query = "", limit = 10L, scope = c("active", "all"))} returns a ranked
 data frame. Supply one output reference as \code{from} to require a matching
 input kind. An optional text query matches terms in names, titles, intents,
@@ -52,7 +66,7 @@ Operation names outrank incidental mentions, then candidates with fewer
 missing required inputs are preferred. The accepts column identifies
 matching slots. A blank missing_inputs field means a candidate of each
 required kind exists. Required parameters still need values.
-Model families, axis coverage, table schemas, scientific assumptions and
+Only the supplied reference receives contract checks. Axis coverage, scientific assumptions and
 cross-input constraints require separate validation. A candidate may be
 unsuitable even when no required kind is missing.
 

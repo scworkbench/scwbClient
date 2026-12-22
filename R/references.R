@@ -38,7 +38,10 @@ as.list.scwb_outputs <- function(x, ...) unclass(x)
 
 `[[.scwb_outputs` <- function(x, i, ...) {
   if (!.text(i) || !i %in% names(x))
-    .abort("Select an exact output name from ", paste(names(x), collapse = ", "))
+    .abort("Select an exact output name from ", paste(names(x), collapse = ", "),
+           if (.text(i) && length(x)) paste0(". To find a downstream operation, try ",
+             "result[[", encodeString(names(x)[1L], quote = '"'), "]]$next_ops(",
+             encodeString(i, quote = '"'), "). Replace result with your collection."))
   unclass(x)[[i]]
 }
 

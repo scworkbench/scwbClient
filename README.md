@@ -68,7 +68,7 @@ the same bundle, use `wb$resume(workspace)` with the path in the error or
 have started, check `wb$history()`, `wb$results()` and `wb$sessions()` first.
 An active checkpoint alone cannot rule out a committed publication.
 
-The functions on `wb` also accept references. For example, `wb$data(latent)` and `latent$data()` read the same values. Core evaluates omitted defaults and validates the operation. Input suggestions match declared types only. They cannot establish that a method is scientifically appropriate.
+The functions on `wb` also accept references. For example, `wb$data(latent)` and `latent$data()` read the same values. Core evaluates omitted defaults and validates the operation. Reference discovery checks declared pack contracts. Other input suggestions match declared kinds. They cannot establish that a method is scientifically appropriate.
 
 ## Register a custom figure, table or report
 
@@ -291,6 +291,8 @@ character labels such as `"community.000001"` named by cell ID. Use
 Continue with the open client from the preceding example. Use the same functions on reopened references. Install ggplot2 for plotting and BPCells for matrix-backed overlays.
 
 ```r
+saved$pca$next_ops()
+saved$pca$next_ops("neighbor", limit = 5L)
 wb$suggest(saved$pca)
 wb$search("neighbor", from = saved$pca, produces = "obs_table")
 wb$guide("knn_neighbors", from = saved$pca, format = "compact")
@@ -307,7 +309,11 @@ Filter results with `subset(wb$results(), kind == "matrix")`. Inspect one refere
 with `ref$methods()` and `ref$describe()` before reading its data. The latter shows
 the expected R format and a usage example without loading the payload.
 
-Use `wb$suggest(saved$pca, scope = "all")` to include installed packs. By default suggestions match the active catalog and the available types, without sending data to an external service. The table shows matching arguments, missing input kinds, required parameters and outputs. A type match is a starting point. Check model family, table schema, cell coverage and the method's scientific assumptions. The default guide prints a call template. The compact view separates required arguments from optional example choices and shows defaults, output selectors and declared method conventions. The list format returns quietly. When a short name is ambiguous, choose one of the qualified names in the error. Replace every `choose_*` placeholder with your choice. A guide never executes the method.
+Use `ref$next_ops()` on any staged or retained result. For example, `fit$model$next_ops("curves")` can find a projection operation when fitting returned a model. Inspect `wb$guide(operation, from = fit$model, format = "compact")` before calling it.
+
+The result includes installed packs. `wb$suggest(from = ref)` defaults to active packs. Both check the reference against active and installed pack input contracts, including model signatures and table schemas. Incompatible slots are removed. A compatible row has at least one confirmed input. Inspect `hits$reason` for each slot. Unknown rows lack sufficient evidence. Inactive packs are checked from their declarations without running package code. Activate a trusted pack before execution. Other required inputs are inventoried by kind only. Check cell coverage, scientific assumptions and parameter choices before execution.
+
+The default guide prints a call template. The compact view separates required arguments from optional example choices and shows defaults, output selectors and declared method conventions. The list format returns quietly. When a short name is ambiguous, choose one of the qualified names in the error. Replace every `choose_*` placeholder with your choice. A guide never executes the method.
 
 When the owning pack ships a walkthrough, `g$walkthrough` gives the installed Markdown path. Review the example before running it. The client never executes a guide. For a graph workflow, inspect the guide from the network pack.
 

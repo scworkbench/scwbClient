@@ -1,4 +1,10 @@
 # The client owns reference lifecycle and display. Core owns all matching rules.
+.compat_candidate <- function(x) {
+  if (x$storage %in% c("matrix", "space"))
+    return(scworkbench::wb_ref_entity(x$storage, x$id))
+  .native(x)
+}
+
 .choose_output <- function(ctx, spec, slot, outputs, expr) {
   label <- paste0(spec$op_name, " argument ", slot)
   input <- spec$inputs[[slot]]
@@ -13,11 +19,7 @@
   # Retained spaces and matrices normally travel as bare IDs. Preserve their
   # kind for preflight only. Never drop unavailable or foreign siblings.
   resolved <- lapply(refs, function(ref) .resolve(ctx, ref))
-  candidates <- lapply(resolved, function(x) {
-    if (x$storage %in% c("matrix", "space"))
-      return(scworkbench::wb_ref_entity(x$storage, x$id))
-    .native(x)
-  })
+  candidates <- lapply(resolved, .compat_candidate)
   choice <- scworkbench::wb_client_compatibility(
     ctx$b, spec$op_name, slot, candidates, session = ctx$s)
   if (identical(choice$status, "unique")) return(refs[[choice$selected]])

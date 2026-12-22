@@ -16,7 +16,7 @@
   graph <- current$kind == "graph"
   readable <- if (graph) current$state == "retained" else
     current$kind != "model_ref" && !is.null(.result_format(current$kind, NULL))
-  c("methods", "describe", "history", "preview",
+  c("methods", "describe", "history", "preview", "next_ops",
     if (current$state == "retained") "certificate",
     if (readable) "data",
     if (graph && readable) "edges",
@@ -31,6 +31,9 @@
   force(name)
   switch(name,
     methods = function() .ref_capabilities(.ref_client(ref), ref),
+    next_ops = function(query = "", limit = Inf, scope = c("all", "active"))
+      structure(.suggest(.ref_client(ref), ref, query, limit, match.arg(scope)),
+                class = c("scwb_next_ops", "data.frame")),
     describe = function() .describe_result(.ref_client(ref), ref),
     certificate = function() {
       ctx <- .ref_client(ref)

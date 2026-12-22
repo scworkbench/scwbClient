@@ -21,6 +21,7 @@ Listing a method does not validate or load any particular result.
 For example, \code{graph$nodes()} gives node IDs including isolates.
 Use \code{graph$bindings()} to inspect explicit mappings to scientific axes.
 A feature table requires an unambiguous text feature_id column for \code{$features()}.
+Use \code{ref$next_ops()} for candidate consumers. See \link{discovery}.
 For a model, \code{$parameters()} describes the producing operation.
 Some getters read the complete result, including table dimensions.
 }
