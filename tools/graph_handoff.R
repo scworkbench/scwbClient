@@ -46,6 +46,13 @@ stopifnot(is.data.frame(bindings), nrow(bindings) == 2L,
           all(grepl("^[0-9a-f]{64}$", hashes)),
           identical(evidence, c(network = x$graph$key, assignments = x$groups$key)))
 ref <- wb$get(evidence[["network"]])
+impact <- ref$descendants()
+stopifnot(identical(sub(".*::", "", impact$steps$operation),
+                    c("graph_communities", "communities_to_cells")),
+          ref$key %in% impact$steps$inputs[[1]],
+          x$groups$key %in% impact$steps$outputs[[2]],
+          identical(unique(impact$capsules$capsule_id), note$capsule_id),
+          nrow(x$groups$descendants()$steps) == 0L)
 params <- wb$history(ref)$run$params
 edges <- wb$edges(ref)
 labels <- wb$data(wb$get(evidence[["assignments"]]))

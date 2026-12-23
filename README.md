@@ -28,6 +28,26 @@ and `path$nodes` and `path$edges` for the computational subgraph.
 separately with `wb$decisions()`. Ancestry stops at recorded inputs and
 does not run operations or guarantee replay.
 
+## What depends on a result?
+
+```r
+impact <- result$descendants()
+print(impact)
+impact$steps[, c("step", "operation", "run_id")]
+impact$steps$outputs
+unique(impact$capsules$capsule_id)
+```
+
+Start from the exact retained output you plan to change. For example, a fitted
+model and its pseudotime values can have different downstream users. Check both
+if replacing the fit. Each downstream operation appears once, including at a
+join. Other inputs to the join appear in its input list. The report follows
+recorded dependencies only. A shared snapshot alone does not establish one.
+
+Capsule links identify evidence to review. Reading this report leaves all
+results and decisions unchanged. A result with no downstream runs still has
+a zero-row steps table and may have linked capsules.
+
 ## Reusing work across scripts
 
 Opening a bundle reports cells, artifacts, recorded runs (including ingestion) and current decisions. When retained artifacts are present, use `wb$results()` to browse keys and `wb$history()` to inspect the computations. After `wb$keep()`, the client prints a retrieval call for the first selected output. Copy the call into a later script after reopening the same bundle.

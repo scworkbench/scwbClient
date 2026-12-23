@@ -17,7 +17,7 @@
   readable <- if (graph) current$state == "retained" else
     current$kind != "model_ref" && !is.null(.result_format(current$kind, NULL))
   c("methods", "describe", "history", "preview", "next_ops",
-    if (current$state == "retained") c("certificate", "ancestry"),
+    if (current$state == "retained") c("certificate", "ancestry", "descendants"),
     if (readable) "data",
     if (graph && readable) "edges",
     if (!ctx$read_only && current$state == "staged") "keep",
@@ -42,6 +42,7 @@
     },
     history = function() .history(.ref_client(ref), ref),
     ancestry = function() .ancestry(.ref_client(ref), ref),
+    descendants = function() .descendants(.ref_client(ref), ref),
     preview = function(n = 6L) .preview_result(.ref_client(ref), ref, n),
     data = function() .result_data(.ref_client(ref), ref),
     edges = function(max_edges = 1000000L) .edges(.ref_client(ref), ref, max_edges),

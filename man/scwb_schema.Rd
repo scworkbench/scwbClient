@@ -5,7 +5,7 @@
 An open client exposes the same function as \code{wb$schema(method = NULL)}.}
 \usage{scwb_schema(method = NULL)}
 \arguments{\item{method}{One of \code{"decision"}, \code{"history"}, \code{"ancestry"},
-\code{"keep"}, \code{"edges"} or \code{"data"}. Omit for all.}}
+\code{"descendants"}, \code{"keep"}, \code{"edges"} or \code{"data"}. Omit for all.}}
 \value{A named list of descriptions, or the selected entry. The data entry
 is a character vector indexed by result kind. Table columns are named vectors
 of R types in return order. Edge attributes follow the fixed columns.}

@@ -22,7 +22,17 @@ A recorded value equal to a default does not establish who selected it.
 \code{path$details[[i]]} gives the full run at step i. The chronology orders
 steps by recorded time. Nodes, edges and source inputs are available through
 \code{path$nodes}, \code{path$edges} and \code{path$sources}. Ambiguous producers
-or cycles raise an error. For decisions use \code{wb$decisions()} separately.
+or cycles raise an error.
+\par
+Use \code{impact <- ref$descendants()} on a retained result for the downstream
+runs in dependency order, excluding the producing run. The report includes
+\code{steps}, \code{details}, \code{chronology}, \code{nodes} and \code{edges}.
+Nodes include the starting result. Steps list the other inputs to a join
+without expanding their histories. A leaf has zero steps.
+\code{impact$capsules} records each evidence link from the starting result
+or a downstream result. Use \code{unique(impact$capsules$capsule_id)} for
+the distinct IDs. This records potential dependencies, without rerunning
+operations or changing decisions. For decisions use \code{wb$decisions()} separately.
 This read-only inspection establishes neither replayability nor exact external
 input identity.
 Use \code{ref$certificate()} on a retained result for its core provenance certificate.
