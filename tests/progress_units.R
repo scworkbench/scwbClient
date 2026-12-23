@@ -39,3 +39,21 @@ local({
     stopifnot(grepl("published 1 byte", readLines(counter)))
   })
 })
+
+local({
+  root <- tempfile()
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE))
+  row <- data.frame(session_id = "s", run_id = "r", started_at = "t", state = "running")
+  read_sample <- function(row) scwbClient:::.with_measurements(row, root)$last_measurement
+  file <- file.path(root, ".scwb-sample-a15")
+  writeLines(c("s", "r", "t", "counted 9/10 cells"), file)
+  stopifnot(identical(read_sample(row), "counted 9/10 cells"),
+            is.na(read_sample(transform(row, run_id = "other"))),
+            is.na(read_sample(transform(row, session_id = "other"))),
+            is.na(read_sample(transform(row, started_at = "other"))),
+            is.na(read_sample(transform(row, state = "interrupted"))),
+            !length(read_sample(row[0, ])))
+  writeLines("partial", file)
+  stopifnot(is.na(read_sample(row)))
+})

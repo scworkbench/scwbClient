@@ -20,7 +20,24 @@
 
 scwb_status <- function(path, workspace_root = NULL) {
   root <- .monitor_root(path, workspace_root)
-  .monitor_api("wb_session_status")(root)
+  .with_measurements(.monitor_api("wb_session_status")(root), root)
+}
+
+.with_measurements <- function(rows, root) {
+  rows$last_measurement <- rep(NA_character_, nrow(rows))
+  active <- which(rows$state == "running" & !is.na(rows$run_id) & !is.na(rows$started_at))
+  if (!length(active)) return(rows)
+  files <- list.files(root, pattern = "^[.]scwb-sample-[[:xdigit:]]+$",
+                      full.names = TRUE, all.files = TRUE)
+  for (path in files) {
+    sample <- tryCatch(suppressWarnings(readLines(path, n = 5L, warn = FALSE)),
+                       error = function(e) NULL)
+    if (length(sample) != 4L) next
+    i <- active[which(rows$session_id[active] == sample[1] &
+                      rows$run_id[active] == sample[2] & rows$started_at[active] == sample[3])]
+    if (length(i) == 1L) rows$last_measurement[i] <- sample[4]
+  }
+  rows
 }
 
 scwb_wait <- function(path, session_id = NULL, timeout = 60, poll = 1, workspace_root = NULL) {

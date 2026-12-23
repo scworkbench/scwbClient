@@ -5,12 +5,13 @@
   tryCatch({
     path <- system.file("monitor", "progress.R", package = "scwbClient", mustWork = TRUE)
     counter <- tempfile("scwb-progress-")
+    sample_path <- tempfile(".scwb-sample-", tmpdir = ctx$root)
     process <- processx::process$new(file.path(R.home("bin"), "Rscript"),
       c("--vanilla", path, as.character(Sys.getpid()), as.character(as.numeric(Sys.time())),
         as.character(ctx$interval), ctx$root, ctx$s$session_id, label,
-        if (publish) "publishing" else "operation", as.character(as.numeric(ps::ps_create_time(ps::ps_handle()))), counter, .libPaths()),
+        if (publish) "publishing" else "operation", as.character(as.numeric(ps::ps_create_time(ps::ps_handle()))), counter, sample_path, .libPaths()),
       stdout = NULL, stderr = "", cleanup = TRUE)
-    list(process = process, counter = counter)
+    list(process = process, counter = counter, sample_path = sample_path)
   }, error = function(e) {
     message("Periodic updates unavailable. Use scwb_status() in another process.")
     NULL
@@ -19,9 +20,10 @@
 
 .progress_stop <- function(observer) {
   if (!is.null(observer)) try({
-    unlink(c(observer$counter, paste0(observer$counter, ".next")))
     if (observer$process$is_alive()) observer$process$kill()
     observer$process$wait(timeout = 1000)
+    files <- c(observer$counter, observer$sample_path)
+    unlink(c(files, paste0(files, ".next")), expand = FALSE)
   }, silent = TRUE)
   invisible(NULL)
 }

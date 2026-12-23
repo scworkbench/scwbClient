@@ -503,8 +503,12 @@ SQLite. For ordered matrix reads the observer samples the latest input and
 axis, for example `reader matrix delivered 4096/26723 cells`. The count covers
 slices handed to the operation, including lazy views. Calculation and writing
 may continue after the last slice. Each input has its own total. Indexed reads
-and repeated passes have no ordered counter. These temporary measurements are
-local to the invocation and do not appear in `scwb_status()`.
+and repeated passes have no ordered counter. Packs can report their own
+phases, such as VST fitting or the two passes of TF-IDF. On each heartbeat
+the observer shares the latest measured units and their timestamp through
+`scwb_status(path)$last_measurement`. A missing value means no measurement
+is available for this running operation. These temporary samples stay
+outside the bundle and disappear when the observer stops normally.
 
 Graph operations report the latest measured rows or bytes and
 the time that counter changed. Retention also counts runs processed before

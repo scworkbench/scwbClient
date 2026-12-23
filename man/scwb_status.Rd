@@ -24,6 +24,10 @@ session row with a logical \code{timed_out} field.}
 The phase column reports executing, validating or checkpointing during a run.
 The last_activity field records the latest phase transition or checkpoint.
 It can remain unchanged throughout training.
+The status function also returns \code{last_measurement}, the latest
+timestamped sample from the running operation at the last heartbeat.
+It is missing when progress is off or no sample is available. These units
+describe individual phases and do not estimate the time remaining.
 Use \code{scwb_status(path)} from another process during a long calculation.
 With an existing client, \code{wb$status()} and \code{wb$wait(session_id, timeout, poll)}
 observe its workspace root. After observing the expected operation, wait for

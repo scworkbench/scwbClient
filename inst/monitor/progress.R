@@ -1,11 +1,12 @@
 # Report only while this invocation's parent is alive. Never open SQLite.
 monitor <- function(args) {
-  .libPaths(args[-seq_len(9L)])
+  .libPaths(args[-seq_len(10L)])
   parent <- ps::ps_handle(as.integer(args[1]))
   start <- as.numeric(args[2])
   if (abs(as.numeric(ps::ps_create_time(parent)) - as.numeric(args[8])) > 0.001) return()
   interval <- as.numeric(args[3])
   elapsed <- function() max(0, as.numeric(Sys.time()) - start)
+  previous <- NULL
   deadline <- interval
   repeat {
     Sys.sleep(max(0, deadline - elapsed()))
@@ -26,6 +27,21 @@ monitor <- function(args) {
     counter <- tryCatch(suppressWarnings(readLines(args[9], n = 1L, warn = FALSE)),
                         error = function(e) character())
     if (length(counter)) detail <- paste(detail, "| last measured", counter)
+    # Mirror only changed observations on the heartbeat, never per block.
+    if (args[7] == "operation" && nrow(row) == 1L &&
+        identical(row$state, "running") && identical(row$op_name, args[6])) {
+      sample <- if (length(counter)) c(row$session_id, row$run_id, row$started_at, counter)
+      if (!identical(sample, previous)) try(suppressWarnings({
+        if (is.null(sample)) {
+          unlink(args[10], expand = FALSE)
+          previous <- NULL
+        } else {
+          tmp <- paste0(args[10], ".next")
+          writeLines(sample, tmp)
+          if (file.rename(tmp, args[10])) previous <- sample
+        }
+      }), silent = TRUE)
+    }
     message(sprintf("[scwb] %s | %s | %.0f s elapsed", args[6], detail, elapsed()))
     deadline <- elapsed() + interval
   }
