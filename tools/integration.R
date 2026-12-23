@@ -61,8 +61,11 @@ print(wb$results())
 nn <- ops$knn_neighbors(space=saved$pca,query_cells="all",k=6L)
 stopifnot(nrow(wb$load(nn$neighbors)$table)==480)
 tbl <- wb$data(nn$neighbors)
-distances <- wb$data(nn$neighbor_distance)
-stopifnot(identical(tbl$distance,distances$value),identical(tbl$query_cell_id,distances$key))
+# Verify distances against the source coordinates, independently of the search.
+delta <- latent[tbl$query_cell_id,,drop=FALSE] - latent[tbl$cell_id,,drop=FALSE]
+stopifnot(identical(names(nn), "neighbors"),
+          identical(tbl$neighbor_rank,rep(seq_len(6L),length(ids))),
+          isTRUE(all.equal(tbl$distance,unname(sqrt(rowSums(delta^2))))))
 stopifnot(identical(tbl,wb$load(nn$neighbors)$table),
           identical(wb$preview(nn$neighbors),head(tbl)))
 ws <- wb$summary()$workspace
@@ -70,15 +73,14 @@ wb$close()
 wb <- scwb_open(path,resume=ws)
 print(wb$staged())
 tab <- wb$get(nn$neighbors$key)
-saved2 <- wb$keep(tab,wb$get(nn$neighbor_distance$key))
+saved2 <- wb$keep(tab)
 wb$close()
 wb <- scwb_open(path,read_only=TRUE)
-stopifnot(nrow(wb$load(wb$get(saved2$neighbors$key))$table)==480)
+stopifnot(nrow(wb$load(wb$get(saved2$key))$table)==480)
 stopifnot(identical(coords,wb$load(wb$get(saved$map$key))))
 reject(wb$data(saved$pca),"this client")
-stopifnot(identical(tbl,wb$data(wb$get(saved2$neighbors$key))),
+stopifnot(identical(tbl,wb$data(wb$get(saved2$key))),
           identical(wb$describe(wb$get(saved$pca$key))$operation,"scwbrepresentation::pca_fit"),
-          identical(wb$data(wb$get(saved2$neighbor_distance$key)),distances),
           identical(labels,wb$data(wb$get(saved$clusters$key))),
           identical(as.vector(latent),as.vector(wb$data(wb$get(saved$pca$key)))),
           identical(xy$cell_id,wb$data(wb$get(saved$map$key))$cell_id),

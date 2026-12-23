@@ -42,8 +42,10 @@ if (stage == "continue") {
   wb$resume()
   nn <- knn(space=space,query_cells="all",k=6L)
   plan <- wb$plan_keep(space, nn$neighbors)
-  stopifnot(sum(plan$selected) == 2, any(plan$output == "neighbor_distance" & !plan$selected))
-  saved <- wb$keep(space, nn$neighbors, .include = plan$key[plan$output == "neighbor_distance"])
+  # Exercise explicit sibling retention using the upstream PCA loadings.
+  stopifnot(sum(plan$selected) == 2, any(plan$output == "loadings" & !plan$selected),
+            !any(plan$output == "neighbor_distance"))
+  saved <- wb$keep(space, nn$neighbors, .include = plan$key[plan$output == "loadings"])
   saveRDS(wb$keys(saved), file.path(args[2], "keys.rds"))
   stopifnot(saved$space$run %in% wb$history(saved$neighbors)$parents)
   wb$close()
@@ -53,7 +55,11 @@ if (stage == "read") {
   saved <- wb$reopen(readRDS(file.path(args[2], "keys.rds")))
   x <- saved$space
   y <- saved$neighbors
-  stopifnot(saved$neighbor_distance$state == "retained", identical(wb$keys(x), x$key))
+  loadings <- wb$data(saved$loadings)
+  stopifnot(saved$loadings$state == "retained",
+            identical(loadings$feature_id, rep(paste0("G", 1:40), 5L)),
+            identical(loadings$component, rep(1:5, each = 40L)),
+            identical(wb$keys(x), x$key))
   stopifnot(identical(dim(wb$load(x)),c(80L,5L)),nrow(wb$load(y)$table)==480L)
   stopifnot(x$run %in% wb$history(y)$parents)
   print(wb)

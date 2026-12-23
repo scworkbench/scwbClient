@@ -55,7 +55,7 @@ if (!fresh) {
             !grepl("neighbors =",conditionMessage(err),fixed=TRUE))
   labels <- nets$communities_to_cells(memberships=cl,space="latent")
   stopifnot(identical(binding(labels$clusters)$memberships$output,"memberships"))
-  saved <- wb$keep(neighbors=nn$neighbors, distance=nn$neighbor_distance,.warn=FALSE)
+  saved <- wb$keep(neighbors=nn$neighbors, clusters=labels$clusters,.warn=FALSE)
   saveRDS(wb$keys(saved),paste0(path,".rds"))
 }
 wb$close()
