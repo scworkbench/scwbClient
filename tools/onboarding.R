@@ -56,24 +56,44 @@ setup <- c('b <- scworkbench::wb_init_bundle("example.bundle")',
   'm <- matrix(rpois(5000, 3), 50, dimnames = list(genes, cells))',
   'scworkbench::wb_attach_matrix(b, "rna", m, feature_type = "gene")',
   'scworkbench::wb_close_bundle(b)')
+# Bind snippets to their heading. A stand-alone example at the top or
+# bottom must not change the order of the continuous analysis.
 examples <- blocks("README.md")
-# The trajectory snippet has its own inputs and client. Run it on actual
-# projected curves from the dedicated retained-curve fixture.
-curve <- which(vapply(examples, function(x) any(grepl("projection$curves", x, fixed = TRUE)), logical(1)))
-stopifnot(length(curve) == 1L)
+readme <- readLines("README.md")
+heads <- grep("^##+ ", readme)
+sections <- sub("^##+ ", "", readme[heads[findInterval(grep("^```r$", readme), heads)]])
+stopifnot(length(sections) == length(examples))
+section <- function(title) {
+  parts <- examples[sections == title]
+  if (!length(parts)) stop("Missing example under ", title)
+  unlist(parts, use.names = FALSE)
+}
+for (example in examples) invisible(parse(text = example))
+read_parts <- examples[sections == "Read a result"]
+stopifnot(length(read_parts) == 2L, any(grepl("projection$curves", read_parts[[2]], fixed = TRUE)))
 curve_dir <- tempfile("client-curves-")
 dir.create(curve_dir)
 run("trajectory", c(readLines("tools/curve_data.R"),
   'wb <- scwb_open(path, read_only = TRUE)', 'projection <- wb$reopen(keys)',
-  examples[[curve]], 'stopifnot(nrow(curves) == 80L)', 'wb$close()'), curve_dir)
-examples <- examples[-curve]
-# The two standalone sessions follow the continuous fit and export example.
-n <- length(examples)
-stopifnot(n >= 3L, any(grepl("wb$export(", unlist(examples), fixed = TRUE)))
-run("fit", c(setup, unlist(examples[seq_len(n - 2L)])), demo)
+  read_parts[[2]], 'stopifnot(nrow(curves) == 80L)', 'wb$close()'), curve_dir)
+run("fit", c(setup, section("Fit a map"),
+  section("Register a custom figure, table or report"),
+  section("Record why a result was chosen"), section("Read evidence in recorded order"),
+  section("Review possible changes to decision evidence"), read_parts[[1]],
+  section("Inspect return shapes"), section("Find a next step and inspect the map"),
+  section("Verify the saved bundle"), section("Prepare a copy for a recipient")), demo)
 stopifnot(file.size(file.path(demo, "coordinates.tsv.gz")) > 0L)
-run("read", examples[[n - 1L]], demo)
-run("guide", examples[[n]], demo)
+run("read", section("Continue in another R process"), demo)
+run("guide", section("Inspecting an operation before running it"), demo)
+run("history", c('path <- "example.bundle"', section("Recovery hints for R scripts"),
+  'key <- unname(readRDS("map-keys.rds")[[1L]])',
+  section("How was a result produced?"), section("What depends on a result?"),
+  'wb$close()'), demo)
+# The subsequent adoption snippet requires a real fit and a reviewed choice.
+imports <- examples[sections == "Import a trusted Seurat object"]
+stopifnot(length(imports) == 2L)
+run("import", c('counts <- matrix(1:24, 4L, dimnames = list(letters[1:4], LETTERS[1:6]))',
+  'saveRDS(SeuratObject::CreateSeuratObject(counts), "analysis.rds")', imports[[1]]), demo)
 
 # Exercise the entire decision history on one temporary bundle.
 decision_steps <- blocks(file.path(guides, "DECISION_EXAMPLES.md"))
@@ -83,9 +103,17 @@ run("decision_examples", unlist(decision_steps), root)
 # A fresh process per task. Read from the installed core by default.
 tasks <- tempfile("task-guides-")
 dir.create(tasks)
-for (name in c("METADATA_IMPORT", "IMPORT_DATA", "CONTINUE_ANALYSIS", "DISCOVERY",
-               "ANALYSIS_WORKFLOW", "RESULTS", "PACK_DEVELOPMENT")) {
-  text <- unlist(blocks(file.path(guides, paste0(name, ".md"))))
+for (name in c("METADATA_IMPORT", "IMPORT_DATA", "CONTINUE_ANALYSIS",
+               "ANALYSIS_WORKFLOW", "DISCOVERY", "RESULTS", "PACK_DEVELOPMENT")) {
+  snippets <- blocks(file.path(guides, paste0(name, ".md")))
+  if (name == "DISCOVERY") {
+    # "Continue from a result" assumes a live reference from another analysis.
+    stopifnot(length(snippets) == 3L, any(grepl("ref$next_ops", snippets[[3]], fixed = TRUE)))
+    snippets[[3]] <- c('wb <- scwbClient::scwb_open("labels.bundle", read_only = TRUE)',
+                       'ref <- wb$reopen(readRDS("labels-key.rds"))',
+                       snippets[[3]], 'wb$close()')
+  }
+  text <- unlist(snippets)
   stopifnot(length(text) > 0L)
   run(name, text, tasks)
 }
