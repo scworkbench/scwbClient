@@ -15,6 +15,16 @@ for the result type, key and current state, \code{ref$history()} for its run
 and \code{ref$preview(n = 6L)} for a preview. Where available,
 \code{ref$data()} retrieves the scientific value and
 \code{ref$edges(max_edges = 1000000L)} exports a retained graph's edges.
+Use \code{path <- ref$ancestry()} for a retained output. The dependency-ordered
+\code{path$steps} has one row per contributing run with list columns for input
+and output keys, recorded parameters, declared defaults and symbolic inputs.
+A recorded value equal to a default does not establish who selected it.
+\code{path$details[[i]]} gives the full run at step i. The chronology orders
+steps by recorded time. Nodes, edges and source inputs are available through
+\code{path$nodes}, \code{path$edges} and \code{path$sources}. Ambiguous producers
+or cycles raise an error. For decisions use \code{wb$decisions()} separately.
+This read-only inspection establishes neither replayability nor exact external
+input identity.
 Use \code{ref$certificate()} on a retained result for its core provenance certificate.
 This can require integrity checks. For a matrix or space use \code{ref$cells()}
 and \code{ref$dimensions()}. Matrices also support \code{ref$features()}.

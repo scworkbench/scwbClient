@@ -8,6 +8,26 @@ Call `scwbClient::scwb_methods()` for the complete reference method catalogue, e
 
 An R client for working with an existing scworkbench bundle. Activated packs supply callable functions. The client maintains a durable session, and core records the operations and dependencies.
 
+## How was a result produced?
+
+```r
+result <- wb$get(key)
+path <- result$ancestry()
+print(path)
+path$steps[, c("step", "operation", "package_version", "run_id")]
+path$steps$params[[1]]
+path$sources
+```
+
+This works on a retained result, including a matrix or space, without activating
+its producing packs. Each step has its recorded inputs, outputs, parameters,
+declared defaults and selectors. Long lists are abbreviated only when printing.
+Use `path$details[[i]]` for the full record, `path$chronology` for timestamps
+and `path$nodes` and `path$edges` for the computational subgraph.
+`result$history()` returns the immediate producer. Inspect human judgments
+separately with `wb$decisions()`. Ancestry stops at recorded inputs and
+does not run operations or guarantee replay.
+
 ## Reusing work across scripts
 
 Opening a bundle reports cells, artifacts, recorded runs (including ingestion) and current decisions. When retained artifacts are present, use `wb$results()` to browse keys and `wb$history()` to inspect the computations. After `wb$keep()`, the client prints a retrieval call for the first selected output. Copy the call into a later script after reopening the same bundle.

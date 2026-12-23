@@ -23,6 +23,7 @@
   shared <- c(methods = "List method names available on this reference.",
               next_ops = "Find operations accepting this reference and inspect input contracts.",
               history = "Inspect the producing run and provenance.",
+              ancestry = "Trace retained computational dependencies in dependency order.",
               describe = "Identify the result, key, format and state.",
               preview = if (kind %in% c("model_ref", "graph")) "Describe this result." else
                 "Preview the first entries (n defaults to 6).",
@@ -36,7 +37,7 @@
   available <- rep("staged or retained", length(method))
   available[method %in% c("history", "methods")] <- "any state"
   available[method == "keep"] <- "writable staged"
-  available[method == "certificate"] <- "retained"
+  available[method %in% c("certificate", "ancestry")] <- "retained"
   if (kind == "graph") available[method %in% c("edges", "data", names(intrinsic))] <- "retained"
   data.frame(kind = kind, method = method, availability = available,
              description = unname(description), stringsAsFactors = FALSE)
