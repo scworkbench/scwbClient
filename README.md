@@ -138,7 +138,11 @@ The functions on `wb` also accept references. For example, `wb$data(latent)` and
 
 ## Register a custom figure, table or report
 
-Use retained inputs and a writable client with no active session. The
+Use retained inputs and a writable client with no active session.
+Pass the full retained keys from `wb$keys(saved)` directly as the named
+`inputs` argument to `wb$capsule()`. This also works after reopening the
+bundle. The client resolves both space and artifact bindings. A space can
+have an empty artifact ID in a receipt. The
 example continues the map above in a fresh working directory. Render the
 files before registration. For your own figure, inspect the available
 operations and supply your own catalog review. See
@@ -467,6 +471,28 @@ journal files. See `help("verification", package = "scwbClient")`.
 Scientific interpretation and numbers in unregistered reports still require
 independent review.
 
+## Prepare a copy for a recipient
+
+A successful local read can still leave SQLite journal files. Close all
+clients and writers. On the quiet copy to be transferred, run the following
+after the checks above. Finalization needs write access.
+
+```r
+path <- "example.bundle"
+b <- scworkbench::wb_open_bundle(path)
+tryCatch(scworkbench::wb_finalize_recipient_bundle(b),
+         finally = scworkbench::wb_close_bundle(b))
+stopifnot(isTRUE(scworkbench::wb_recipient_readiness(path)$ready))
+
+reader <- scwb_open(path, read_only = TRUE, immutable = TRUE)
+check <- tryCatch(reader$handoff(readRDS("map-keys.rds")),
+                  finally = reader$close())
+stopifnot(all(check$required$status == "available"))
+```
+
+Use immutable mode only on an unchanging copy. If work resumes, finalize
+again before the next transfer.
+
 ## Monitor a background job
 
 During long methods and publication the client starts an independent R
@@ -530,6 +556,11 @@ When several results match, choose by the full key and inspect their histories. 
 ## Adding packs
 
 Discovery shows the R package (`scwbNetworks`) alongside its operation namespace (`scwbnetworks`). After checking that you trust the package, activate it with `wb$activate("scwbNetworks")` or `wb$activate("scwbnetworks")`. The client accepts exact namespaces and resolves unique package names regardless of case. A typo produces a suggestion without loading the suggested package.
+
+You can search for an upstream function or library, such as
+`wb$search("FindVariableFeatures")` or `wb$search("ruptures")`. Search
+includes the algorithm, references and capabilities declared by each pack.
+Check the returned guide for the supported inputs and method settings.
 
 Search returns every matching operation as a data frame. The default preview shows the total and the first eight matches in search order. Names rank ahead of incidental text matches. Use `hits <- wb$search("de")` and `print(hits, full = TRUE)` to see every row and activation command. Use `as.data.frame(hits)` for ordinary data frame printing.
 

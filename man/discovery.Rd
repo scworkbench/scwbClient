@@ -34,7 +34,9 @@ using them. Reacquire operation handles after activation.
 
 \code{wb$search(query = "", ..., produces = NULL, from = NULL,
 include_deprecated = FALSE, explain = FALSE, scope = c("all", "active"))} restricts candidates by exact
-output primitive kind and by input kind matching a reference. Supply
+output primitive kind and by input kind matching a reference. Search also
+matches words in the declared algorithm, references and capabilities before
+activation. Inspect the method to confirm its settings and assay. Supply
 capabilities as named string arguments. With \code{explain = TRUE}, the
 table includes rows with conflicting or missing declarations, showing
 \code{exact}, \code{undeclared} and \code{conflicts}. The query and kind

@@ -62,7 +62,11 @@
     terms <- setdiff(terms, "chromatin")
   }
   op <- sub("^.*::", "", x$op_name)
+  method <- x[["method"]]
   high <- .words(c(op, x$title, x$intent))
+  # Referenced functions are useful discovery terms even before activation.
+  # Keep incidental prose below exact operation names and titles.
+  algorithms <- .words(c(method$algorithm, method$references, method$capabilities))
   low <- .words(c(x$op_name, x$description, x[["method"]][["purpose"]], names(x$inputs), names(x$produces),
                   vapply(x$params, function(p) p$name, character(1))))
   hits <- vapply(terms, function(w) {
@@ -71,6 +75,7 @@
     if (any(startsWith(.words(op), w))) return(8)
     if (w %in% high) return(6)
     if (any(startsWith(high, w))) return(4)
+    if (w %in% algorithms) return(3)
     if (any(startsWith(low, w))) return(2)
     if (any(grepl(w, c(high,low), fixed = TRUE))) return(1)
     0

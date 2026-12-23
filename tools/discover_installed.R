@@ -4,6 +4,13 @@ b <- scworkbench::wb_init_bundle(path)
 scworkbench::wb_close_bundle(b)
 wb <- scwb_open(path, packs = c("scwbLatent", "scwbRepresentation"))
 before <- scworkbench::wb_operation_packs()
+check_algorithms <- function() {
+  for (q in names(terms)) stopifnot(terms[[q]] %in% wb$search(q)$operation)
+}
+terms <- c(FindVariableFeatures = "scwbrna::hvg_select",
+           RunTFIDF = "scwbatac::matrix_tfidf",
+           ruptures = "scwbtrajectory::trajectory_single_changepoint_regions")
+check_algorithms()
 stopifnot(!"scwbNetworks" %in% loadedNamespaces(), is.null(wb$ops$scwbnetworks))
 print(system.time(hits <- wb$search("Leiden")))
 print(hits)
@@ -30,5 +37,6 @@ for(i in seq_along(unloaded)) {
   stopifnot(b$active, identical(a$call_text,b$call_text),identical(a$parameters,b$parameters),
             identical(a$outputs,b$outputs), identical(a$interface$inputs,b$interface$inputs))
 }
+check_algorithms()
 wb$close()
 cat("PASS",length(unloaded),"inactive declarations and activation\n")
