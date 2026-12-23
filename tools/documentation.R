@@ -11,7 +11,11 @@ m <- matrix(as.double(1:40), 2, dimnames = list(c("signal", "control"), ids))
 invisible(wb_attach_matrix(b, "counts", m, feature_type = "gene", cell_ids = ids))
 wb_close_bundle(b)
 wb <- scwb_open(path, packs = packs)
-operations <- wb_list_ops()
+# Import adapters have a separate client surface and no ordinary call template.
+operations <- wb$search(scope = "active", include_deprecated = TRUE)$operation
+adapters <- names(wb$import_adapters())
+stopifnot(!length(intersect(operations, adapters)),
+          setequal(c(operations, adapters), wb_list_ops()))
 directory <- Sys.getenv("SCWB_HELP_CAPTURE")
 if (nzchar(directory)) dir.create(directory, recursive = TRUE, showWarnings = FALSE)
 for (op in operations) {

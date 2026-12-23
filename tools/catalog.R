@@ -16,7 +16,9 @@ for (id in ops) {
   stopifnot(is.function(f),!anyDuplicated(names(formals(f))))
 }
 print(wb)
-stopifnot(length(ops)==length(wb_list_ops()),length(ops)>=97L)
+adapters <- names(wb$import_adapters())
+stopifnot(!length(intersect(ops, adapters)), !anyDuplicated(ops),
+          setequal(c(ops, adapters), wb_list_ops()), length(ops) >= 97L)
 wb$help("knn_neighbors")
 wb$close()
 cat("PASS",length(ops),"generated functions\n")
